@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.1.3](https://github.com/ExodusMovement/exodus/compare/@exodus/wild-emitter@1.1.2...@exodus/wild-emitter@1.1.3) (2026-10-13)
+
+**Note:** Version bump only for package @exodus/wild-emitter
+
 ## [1.1.2](https://github.com/ExodusMovement/hydra/compare/@exodus/wild-emitter@1.1.1...@exodus/wild-emitter@1.1.2) (2024-11-01)
 
 Re-licensed under MIT license.

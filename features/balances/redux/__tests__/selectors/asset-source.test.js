@@ -24,4 +24,15 @@ describe('createAssetSourceBalanceSelector', () => {
       })(store.getState())
     ).toEqual(result)
   })
+
+  test('throws for an asset unknown to the assets module', () => {
+    const { selectors, store } = setup()
+
+    expect(() =>
+      selectors.balances.createAssetSourceBalanceSelector({
+        walletAccount: 'exodus_0',
+        assetName: 'not-a-real-asset',
+      })(store.getState())
+    ).toThrow('balances: no data for asset')
+  })
 })

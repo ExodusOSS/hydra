@@ -1,7 +1,7 @@
 {
   "name": "@exodus/safe-string",
   "type": "module",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Library for generating safe strings that redact sensitive information",
   "author": "Exodus Movement, Inc.",
   "repository": {

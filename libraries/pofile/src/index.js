@@ -8,10 +8,7 @@ const parse = (input) => {
   const data = input.replace(/\r\n/gu, '\n')
   const sections = data.split(/\n\n/u)
 
-  // Remove the header if it exists
-  if (sections[0].includes('msgid ""')) {
-    sections.shift()
-  }
+  const header = sections[0].includes('msgid ""') ? sections.shift() : undefined
 
   // Values stay in raw PO-escaped form: runtime translation ids are computed
   // from these bytes, so `\n` must remain two characters.
@@ -28,7 +25,7 @@ const parse = (input) => {
     })
   })
 
-  return new POFile({ entries })
+  return new POFile({ entries, header })
 }
 
 const create = (...args) => new POFile(...args)

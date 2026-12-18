@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.0.2](https://github.com/ExodusMovement/exodus/compare/@exodus/multi-account-redux@3.0.1...@exodus/multi-account-redux@3.0.2) (2026-11-12)
+
+### Bug Fixes
+
+- **multi-account-redux:** preserve selector inference ([#48955](https://github.com/ExodusMovement/exodus/issues/48955)) ([2a3fb2c](https://github.com/ExodusMovement/exodus/commit/2a3fb2c238efcd46be4286f08d42fb7012025458))
+
 ## [3.0.1](https://github.com/ExodusMovement/exodus/compare/@exodus/multi-account-redux@3.0.0...@exodus/multi-account-redux@3.0.1) (2026-10-13)
 
 **Note:** Version bump only for package @exodus/multi-account-redux

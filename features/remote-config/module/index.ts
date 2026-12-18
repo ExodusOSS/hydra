@@ -42,6 +42,7 @@ const getModificationIndicator = (response: Response) =>
 export class RemoteConfig implements RemoteConfigType {
   #started = false
   #isUpdating = false
+  #pendingFetches = 0
   #current?: Record<string, any>
   #remoteConfigAtom: Atom<RemoteConfigData>
 
@@ -52,6 +53,12 @@ export class RemoteConfig implements RemoteConfigType {
   readonly #logger: Logger
   readonly #fetch: Fetch
   readonly #freeze: Freeze
+
+  #startupTimeout?: ReturnType<typeof setTimeout>
+  #resolveReady?: () => void
+  readonly #ready = new Promise<void>((resolve) => {
+    this.#resolveReady = resolve
+  })
 
   #resolveLoaded?: () => void
 
@@ -89,6 +96,15 @@ export class RemoteConfig implements RemoteConfigType {
     return this.#remoteConfigAtom
   }
 
+  // Unlike getAll(), startup consumers can use cached config after a failed or stalled fetch.
+  whenReady = () => {
+    if (this.#resolveReady) {
+      this.#startupTimeout ??= setTimeout(this.#markReady, ms('5s'))
+    }
+
+    return this.#ready
+  }
+
   /**
    * Get the value for a key, or default value if configured and no value
    * present. Waits for initial fetch from remote to complete.
@@ -124,11 +140,11 @@ export class RemoteConfig implements RemoteConfigType {
     this.#started = true
 
     while (this.#started) {
-      const { error } = await this.update()
+      const { error, busy } = await this.update()
 
       if (!this.#started) break
 
-      this.#timer = delay(error ? errorBackoffTime : fetchInterval)
+      this.#timer = delay(error || busy ? errorBackoffTime : fetchInterval)
 
       await this.#timer
     }
@@ -148,6 +164,8 @@ export class RemoteConfig implements RemoteConfigType {
 
   update = async () => {
     if (this.#isUpdating) return { success: true }
+    // Allow one retry while an aborted request is still pending.
+    if (this.#pendingFetches >= 2) return { busy: true }
 
     try {
       this.#isUpdating = true
@@ -157,7 +175,7 @@ export class RemoteConfig implements RemoteConfigType {
         this.#current = this.#freeze(current)
       }
 
-      const { config, lastModified } = await this.#fetchConfig({ lastModified: _lastModified })
+      const { config, lastModified } = await this.#fetchWithTimeout(_lastModified)
 
       const changes = config && (!this.#current || !isEqual(config, this.#current))
 
@@ -183,16 +201,40 @@ export class RemoteConfig implements RemoteConfigType {
       return { error }
     } finally {
       this.#isUpdating = false
+      this.#markReady()
     }
   }
 
-  #fetchConfig = async ({
-    lastModified: currentLastModified,
-  }: {
-    lastModified?: string | null
-  }): Promise<{ lastModified?: string | null; config?: Record<string, any> }> => {
+  #fetchWithTimeout = async (lastModified?: string | null) => {
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('Remote config fetch timed out'))
+        controller.abort()
+      }, ms('15s'))
+    })
+
+    // Some fetch adapters ignore abort. Only the winning request can update the cache.
+    this.#pendingFetches++
+    const request = this.#fetchConfig(controller.signal, lastModified).finally(() => {
+      this.#pendingFetches--
+    })
+    try {
+      return await Promise.race([request, timeout])
+    } finally {
+      clearTimeout(timer!)
+    }
+  }
+
+  #fetchConfig = async (
+    signal: AbortSignal,
+    currentLastModified?: string | null
+  ): Promise<{ lastModified?: string | null; config?: Record<string, any> }> => {
     if (!this.#remoteConfigUrl) {
-      this.#remoteConfigUrl = await generateRemoteConfigUrl(this.#getBuildMetadata)
+      const remoteConfigUrl = await generateRemoteConfigUrl(this.#getBuildMetadata)
+      if (signal.aborted) return {}
+      this.#remoteConfigUrl = remoteConfigUrl
     }
 
     const url = `${this.#remoteConfigUrl}?cacheBump=0`
@@ -200,7 +242,11 @@ export class RemoteConfig implements RemoteConfigType {
     const method: string = currentLastModified ? 'head' : 'get'
 
     this.#logger.debug(`trying to fetch remote config from ${this.#remoteConfigUrl} ...`)
-    let response = await synchronizeTime(() => this.#fetch(url, { method, headers }))
+    let response = await synchronizeTime(
+      () => this.#fetch(url, { method, headers, signal }),
+      signal
+    )
+    if (signal.aborted) return {}
 
     let lastModified = getModificationIndicator(response)
     if (lastModified && lastModified === currentLastModified) {
@@ -210,7 +256,8 @@ export class RemoteConfig implements RemoteConfigType {
 
     if (method === 'head') {
       // last fetch was a HEAD request
-      response = await this.#fetch(url, { method: 'get', headers })
+      response = await this.#fetch(url, { method: 'get', headers, signal })
+      if (signal.aborted) return {}
       lastModified = getModificationIndicator(response)
     }
 
@@ -234,6 +281,14 @@ export class RemoteConfig implements RemoteConfigType {
     this.#logger.debug('remote config fetched')
 
     return { config: data, lastModified }
+  }
+
+  #markReady = () => {
+    if (!this.#resolveReady) return
+
+    clearTimeout(this.#startupTimeout)
+    this.#resolveReady()
+    this.#resolveReady = undefined
   }
 }
 

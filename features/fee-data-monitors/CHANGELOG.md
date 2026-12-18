@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.0.7](https://github.com/ExodusMovement/exodus/compare/@exodus/fee-data-monitors@5.0.6...@exodus/fee-data-monitors@5.0.7) (2026-11-30)
+
+### Performance Improvements
+
+- **fee-data-monitors:** one fee map write per tick of monitor updates ([#49659](https://github.com/ExodusMovement/exodus/issues/49659)) ([b0905f8](https://github.com/ExodusMovement/exodus/commit/b0905f882f6f7595d12fe6e84cec33fc04109f32))
+
 ## [5.0.6](https://github.com/ExodusMovement/exodus/compare/@exodus/fee-data-monitors@5.0.5...@exodus/fee-data-monitors@5.0.6) (2026-09-29)
 
 ### Performance Improvements

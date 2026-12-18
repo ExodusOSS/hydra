@@ -1,4 +1,4 @@
-import type { Atom, Listener } from '../utils/types.js'
+import type { AnyAtom, Atom, AtomValue, Listener } from '../utils/types.js'
 
 type Diff<T> = { previous: T | undefined; current: T }
 
@@ -14,10 +14,11 @@ type DiffForOptions<T, O extends Options | undefined> = O extends {
   ? NonInitialDiff<T>
   : Diff<T>
 
-const difference = <T, O extends Options | undefined = undefined>(
-  atom: Atom<T>,
+const difference = <A extends AnyAtom, O extends Options | undefined = undefined>(
+  atom: A,
   options?: O
-): Omit<Atom<T>, 'observe'> & { observe: Atom<DiffForOptions<T, O>>['observe'] } => {
+): Omit<A, 'observe'> & { observe: Atom<DiffForOptions<AtomValue<A>, O>>['observe'] } => {
+  type T = AtomValue<A>
   const observe = (callback: Listener<DiffForOptions<T, O>>) => {
     let prev: T | undefined
     let initialValueAssigned = false
@@ -28,7 +29,7 @@ const difference = <T, O extends Options | undefined = undefined>(
       return { previous: p, current: value }
     }
 
-    return atom.observe((value) => {
+    return atom.observe((value: T) => {
       const diffWrappedValue = selector(value)
       if (options?.skipInitial && !initialValueAssigned) {
         initialValueAssigned = true

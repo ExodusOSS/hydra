@@ -87,6 +87,15 @@ describe('price', () => {
         expect(formatPrice('0', { formatZeroWithoutDecimals: false })).toBe('$0')
       })
 
+      it('preserves the existing formatting of negative zero', () => {
+        expect(formatPrice(-0)).toBe('$0')
+        expect(formatPrice(-0, { formatZeroWithoutDecimals: false })).toBe('$-0')
+        expect(formatPrice('-0', { format: 'price %v' })).toBe('price -0')
+        expect(
+          formatAssetPrice({ price: -0, currency: 'USD', formatZeroWithoutDecimals: false })
+        ).toBe('$0')
+      })
+
       it('should work with different currencies when formatZeroWithoutDecimals is disabled', () => {
         expect(
           formatPrice(0.00000123, {

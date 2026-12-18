@@ -7,6 +7,7 @@ import featureFlagsDefinition from './module/index.js'
 
 import featureFlagsApiDefinition from './api/index.js'
 import featureFlagsPluginDefinition from './plugin/index.js'
+import featureFlagsReportDefinition from './report/index.js'
 
 const featureFlags = (
   {
@@ -37,6 +38,7 @@ const featureFlags = (
       { definition: remoteConfigFeatureFlagAtomsDefinition, config: { features } },
       { definition: featureFlagsPluginDefinition },
       { definition: featureFlagsApiDefinition },
+      { definition: featureFlagsReportDefinition },
     ],
   }
 }

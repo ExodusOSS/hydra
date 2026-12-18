@@ -33,7 +33,11 @@ const createAddressProviderReport = ({
         availableAssetNamesByWalletAccountAtom.get(),
       ])
 
-    enabledWalletAccounts = pickBy(enabledWalletAccounts, ({ isCustodial }) => !isCustodial)
+    // external accounts' addresses are saved by the features that own them and may be missing, e.g. after a restore
+    enabledWalletAccounts = pickBy(
+      enabledWalletAccounts,
+      ({ isCustodial, isExternal }) => !isCustodial && !isExternal
+    )
     availableAssetNamesByWalletAccount = pick(
       availableAssetNamesByWalletAccount,
       Object.keys(enabledWalletAccounts)
@@ -42,7 +46,7 @@ const createAddressProviderReport = ({
     const getExtendedKeys = async ({ assetName, walletAccount, address }) => {
       const { keyIdentifier, purpose } = address.meta
 
-      if (keyIdentifier.derivationAlgorithm !== 'BIP32' || keyIdentifier.keyType !== 'secp256k1') {
+      if (keyIdentifier?.derivationAlgorithm !== 'BIP32' || keyIdentifier.keyType !== 'secp256k1') {
         return
       }
 

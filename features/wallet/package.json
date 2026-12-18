@@ -1,6 +1,6 @@
 {
   "name": "@exodus/wallet",
-  "version": "18.0.1",
+  "version": "18.0.2",
   "description": "Primary module for managing the bip39 mnemonic of a wallet.",
   "homepage": "https://github.com/ExodusMovement/exodus/tree/master/libs/features/wallet",
   "license": "MIT",

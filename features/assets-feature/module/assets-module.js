@@ -4,7 +4,7 @@ import {
   CT_STATUS as STATUS,
   CT_UPDATEABLE_PROPERTIES,
 } from '@exodus/assets'
-import { keyBy, mapValues, partition, pickBy, difference, pick } from '@exodus/basic-utils'
+import { keyBy, mapValues, partition, pickBy, pick } from '@exodus/basic-utils'
 // eslint-disable-next-line no-restricted-imports -- TODO: Fix this the next time the file is edited.
 import lodash from 'lodash'
 import assert from 'minimalistic-assert'
@@ -17,6 +17,7 @@ import {
   CTR_TOKENS_LIMIT,
 } from './constants.js'
 import {
+  createAssetIdLookup,
   filterBuiltInProps,
   getAssetFromAssetId,
   getFetchErrorMessage,
@@ -29,8 +30,7 @@ import oldToNewStyleTokenNames from '@exodus/asset-legacy-token-name-mapping'
 import {
   createDynamicCombinedAssetDefinitions,
   shouldTokenJoinCombinedAsset,
-  findDynamicCombinedAssetForToken,
-  getDynamicCombinedAssetKey,
+  createDynamicCombinedAssetIndex,
 } from './dynamic-combined-assets.js'
 
 const { get, isEmpty, once, uniq, chunk } = lodash
@@ -75,7 +75,6 @@ export class AssetsModule {
   #iconsStorage
   #shouldValidateCustomToken
   #assetPlugins
-  #combinedAssetsList
   #storageDataKey
   #storageTimestampKey
   #customTokenUpdateInterval
@@ -97,7 +96,6 @@ export class AssetsModule {
     },
     assetPlugins,
     assetsAtom,
-    combinedAssetsList = [],
     config = {},
     fetch,
     logger,
@@ -106,7 +104,6 @@ export class AssetsModule {
     this.#storage = storage
     this.#setRegistry(initialAssetRegistry)
     this.#assetPlugins = assetPlugins
-    this.#combinedAssetsList = combinedAssetsList
     this.#fetchCache = {}
     this.#config = config
     this.#customTokensServerUrl = config.customTokensServerUrl || CT_DEFAULT_SERVER
@@ -125,7 +122,7 @@ export class AssetsModule {
       ),
       ...(config.invalidTokenNames || []),
     ])
-    this.#useDynamicCombinedAssets = config.useDynamicCombinedAssets ?? false
+    this.#useDynamicCombinedAssets = config.useDynamicCombinedAssets ?? true
     this.#dynamicCombinedAssetOverrides =
       config.dynamicCombinedAssetOverrides ?? Object.create(null)
   }
@@ -172,21 +169,7 @@ export class AssetsModule {
       })
       .filter(Boolean)
 
-    const combinedAssets = this.#useDynamicCombinedAssets ? [] : this.#combinedAssetsList
-
-    this.#setRegistry(
-      createAssetRegistry({
-        supportedAssetsList: [...assetsList, ...combinedAssets],
-      })
-    )
-
-    // Only flush static combined assets - dynamic ones are flushed in load()
-    if (!this.#useDynamicCombinedAssets) {
-      const allCombined = Object.values(this.#registry.getAssets()).filter((a) => a.isCombined)
-      if (allCombined.length > 0) {
-        this.#flushChanges({ added: allCombined })
-      }
-    }
+    this.#setRegistry(createAssetRegistry({ supportedAssetsList: assetsList }))
   })
 
   getAssets = () => this.#registry.getAssets()
@@ -316,15 +299,14 @@ export class AssetsModule {
       this.#assertSupportsCustomTokens(baseAssetName)
     }
 
-    const [builtInDescriptors, customTokensDescriptors] = partition(
-      assetDescriptors,
-      ({ assetId, baseAssetName }) => !!this.#getAssetFromAssetId(assetId, baseAssetName)
-    )
-
-    const getBuiltInDefinitions = (descriptors) =>
-      descriptors.map(({ assetId, baseAssetName }) =>
-        filterBuiltInProps(this.#getAssetFromAssetId(assetId, baseAssetName))
-      )
+    const lookupAsset = createAssetIdLookup(this.getAssets(), assetDescriptors.length)
+    const builtInTokens = []
+    const customTokensDescriptors = []
+    for (const descriptor of assetDescriptors) {
+      const asset = lookupAsset(descriptor.assetId, descriptor.baseAssetName)
+      if (asset) builtInTokens.push(filterBuiltInProps(asset))
+      else customTokensDescriptors.push(descriptor)
+    }
 
     const getCustomTokensDefinitions = async (descriptors) => {
       const _tokens = await this.#fetch(
@@ -347,7 +329,6 @@ export class AssetsModule {
       return tokens
     }
 
-    const builtInTokens = getBuiltInDefinitions(builtInDescriptors)
     const customTokens = await getCustomTokensDefinitions(customTokensDescriptors)
 
     return { builtInTokens, customTokens }
@@ -464,9 +445,10 @@ export class AssetsModule {
         this.#logger.warn('Invalid Custom Token schema')
       }
 
+      const lookupAsset = createAssetIdLookup(this.getAssets(), validTokens.length)
       validTokens.forEach((token) => {
         // replace fetched CT with existing built-in token if found by assetId
-        const asset = token.assetId && this.#getAssetFromAssetId(token.assetId, token.baseAssetName)
+        const asset = token.assetId && lookupAsset(token.assetId, token.baseAssetName)
         tokens.push(asset || token)
       })
     }
@@ -507,8 +489,6 @@ export class AssetsModule {
       (token) => _isDisabledCustomToken(token) && !isDisabledCustomToken(this.getAsset(token.name))
     )
     const updatedAssets = tokens.map(this.#registry.updateCustomToken)
-    const parentNames = uniq(tokens.flatMap(this.#handleCombinedParents))
-    updatedAssets.push(...parentNames.map(this.getAsset))
 
     this.#flushChanges({ updated: updatedAssets, disabled })
   }
@@ -555,8 +535,9 @@ export class AssetsModule {
 
     if (validTokens.length !== tokens.length) this.#logger.warn('Invalid Custom Token schema')
 
+    const lookupAsset = createAssetIdLookup(this.getAssets(), validTokens.length)
     return validTokens.map((token) => {
-      const asset = this.#getAssetFromAssetId(token.assetId, token.baseAssetName)
+      const asset = lookupAsset(token.assetId, token.baseAssetName)
       return asset ? filterBuiltInProps(asset) : normalizeToken(token)
     })
   }
@@ -639,65 +620,37 @@ export class AssetsModule {
     }
   }
 
-  #handleCombinedParents = ({ name, parents }) => {
-    if (this.#useDynamicCombinedAssets) {
-      return []
-    }
+  #createDynamicCombinedAssetIndex = () => {
+    if (!this.#useDynamicCombinedAssets) return null
 
-    if (!parents) return []
-    assert(Array.isArray(parents), 'Array expected')
-
-    const currentParents = this.#getAssetNamesBy(
-      (asset) => asset.isCombined && asset.combinedAssetNames.includes(name)
-    )
-    const updatedCombinedAssetNames = []
-
-    const removedParents = difference(currentParents, parents)
-    removedParents.forEach((parent) => {
-      this.#registry.updateCombinedAsset(parent, { removeMembers: [name] })
-      updatedCombinedAssetNames.push(parent)
+    return createDynamicCombinedAssetIndex(this.getAssets(), {
+      overrides: this.#dynamicCombinedAssetOverrides,
     })
-
-    const addedParents = difference(parents, currentParents)
-    addedParents.forEach((parent) => {
-      const asset = this.getAsset(parent)
-      if (!asset || !asset.isCombined) return
-
-      this.#registry.updateCombinedAsset(parent, { addMembers: [name] })
-      updatedCombinedAssetNames.push(parent)
-    })
-
-    return uniq(updatedCombinedAssetNames)
   }
 
-  #handleDynamicCombinedAssetUpdate = (token) => {
+  #handleDynamicCombinedAssetUpdate = (token, combinedIndex) => {
     if (!this.#useDynamicCombinedAssets) return { updated: [], created: [], members: [] }
     if (!shouldTokenJoinCombinedAsset(token)) return { updated: [], created: [], members: [] }
 
-    const allAssets = this.getAssets()
-    const combinedAssets = Object.values(allAssets).filter((a) => a.isCombined)
-    const options = { assets: allAssets, overrides: this.#dynamicCombinedAssetOverrides }
-    const matchingCombined = findDynamicCombinedAssetForToken(token, combinedAssets, options)
+    const tokenKey = combinedIndex.getKey(token)
+    if (!tokenKey) return { updated: [], created: [], members: [] }
 
+    const matchingCombined = combinedIndex.getCombined(tokenKey)
     if (matchingCombined) {
       if (!matchingCombined.combinedAssetNames.includes(token.name)) {
         this.#registry.updateCombinedAsset(matchingCombined.name, { addMembers: [token.name] })
         return { updated: [matchingCombined.name], created: [], members: [] }
       }
     } else {
-      const tokenKey = getDynamicCombinedAssetKey(token, options)
-      if (!tokenKey) return { updated: [], created: [], members: [] }
-      const matchingAssets = Object.values(allAssets).filter(
-        (a) =>
-          !a.isCombined &&
-          getDynamicCombinedAssetKey(a, options) === tokenKey &&
-          shouldTokenJoinCombinedAsset(a)
-      )
+      const matchingAssets = combinedIndex.getMembers(tokenKey)
 
       if (matchingAssets.length >= 2) {
-        const definitions = createDynamicCombinedAssetDefinitions(matchingAssets, options)
+        const definitions = createDynamicCombinedAssetDefinitions(matchingAssets, {
+          overrides: this.#dynamicCombinedAssetOverrides,
+        })
         if (definitions.length > 0) {
           const newCombined = this.#registry.addCombinedAsset(definitions[0])
+          combinedIndex.add(newCombined)
           const memberNames = matchingAssets.map((a) => a.name).filter((n) => n !== token.name)
           return { updated: [], created: [newCombined], members: memberNames }
         }
@@ -707,10 +660,10 @@ export class AssetsModule {
     return { updated: [], created: [], members: [] }
   }
 
-  #handleFetchedToken = (token) => {
+  #handleFetchedToken = (token, combinedIndex = this.#createDynamicCombinedAssetIndex()) => {
     const asset = this.getAsset(token.name)
     if (asset) {
-      const dynamicResult = this.#handleDynamicCombinedAssetUpdate(asset)
+      const dynamicResult = this.#handleDynamicCombinedAssetUpdate(asset, combinedIndex)
       return {
         asset,
         isAdded: false,
@@ -721,31 +674,33 @@ export class AssetsModule {
     }
 
     const { name } = this.#registry.addCustomToken(token)
-    const staticUpdates = this.#handleCombinedParents(token)
-    const dynamicResult = this.#handleDynamicCombinedAssetUpdate(this.getAsset(name))
-    const combinedUpdates = [...staticUpdates, ...dynamicResult.updated]
+    combinedIndex?.add(this.getAsset(name))
+    const dynamicResult = this.#handleDynamicCombinedAssetUpdate(this.getAsset(name), combinedIndex)
 
     this.#logger.log('Custom token added:', name)
     return {
       asset: this.getAsset(name),
       isAdded: true,
-      combinedUpdates,
+      combinedUpdates: dynamicResult.updated,
       combinedCreated: dynamicResult.created,
       combinedMembers: dynamicResult.members,
     }
   }
 
   #handleFetchedTokens = (tokens) => {
+    if (tokens.length === 0) return { fetchedAndHandledTokens: [], added: [], updated: [] }
+
     const fetchedAndHandledTokens = []
     const added = []
     const updated = []
     const combinedUpdateNames = []
     const combinedCreated = []
     const combinedMemberNames = []
+    const combinedIndex = this.#createDynamicCombinedAssetIndex()
 
     for (const token of tokens) {
       try {
-        const result = this.#handleFetchedToken(token)
+        const result = this.#handleFetchedToken(token, combinedIndex)
 
         if (result.isAdded) {
           added.push(result.asset)

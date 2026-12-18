@@ -1,6 +1,6 @@
 {
   "name": "@exodus/address-provider",
-  "version": "12.15.5",
+  "version": "12.15.6",
   "description": "Address provider for deriving and tracking used and unused addresses.",
   "author": "Exodus Movement, Inc.",
   "license": "MIT",
@@ -87,7 +87,7 @@
     "@exodus/solana-plugin": "^1.18.0",
     "@exodus/stellar-plugin": "^0.6.5",
     "@exodus/storage-memory": "workspace:^",
-    "@exodus/zcash-plugin": "^2.0.0",
+    "@exodus/zcash-plugin": "^2.10.2",
     "buffer-json": "2.0.0",
     "jest-when": "^3.6.0"
   },

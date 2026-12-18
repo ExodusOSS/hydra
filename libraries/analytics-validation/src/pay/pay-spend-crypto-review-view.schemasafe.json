@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "event": {
+      "const": "PaySpendCryptoReviewView"
+    },
+    "properties": {
+      "allOf": [
+        {
+          "$ref": "common-properties#"
+        }
+      ],
+      "type": "object",
+      "required": ["asset"],
+      "properties": {
+        "asset": {
+          "enum": ["cbBTC", "cbETH", "cbXRP"]
+        },
+        "activation_required": {
+          "type": "boolean"
+        },
+        "amount_usd": {
+          "type": ["number", "null"],
+          "minimum": 0
+        }
+      },
+      "unevaluatedProperties": false
+    }
+  },
+  "unevaluatedProperties": false,
+  "required": ["event", "properties"]
+}

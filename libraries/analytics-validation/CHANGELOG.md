@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.22.0](https://github.com/ExodusMovement/exodus/compare/@exodus/analytics-validation@3.21.0...@exodus/analytics-validation@3.22.0) (2026-12-14)
+
+### Features
+
+- **analytics-validation:** add announcement modal view, tap and dismiss events ([#51277](https://github.com/ExodusMovement/exodus/issues/51277)) ([dd4a85f](https://github.com/ExodusMovement/exodus/commit/dd4a85fda7e4899c7a098f4a26d4fcc7bf97e3ea))
+
+## [3.21.0](https://github.com/ExodusMovement/exodus/compare/@exodus/analytics-validation@3.20.0...@exodus/analytics-validation@3.21.0) (2026-11-26)
+
+### Features
+
+- **analytics-validation:** add spend crypto funnel event schemas ([#49903](https://github.com/ExodusMovement/exodus/issues/49903)) ([c52ca10](https://github.com/ExodusMovement/exodus/commit/c52ca100844cab31c91da46fb2ee5515800b65bc))
+
 ## [3.20.0](https://github.com/ExodusMovement/exodus/compare/@exodus/analytics-validation@3.19.0...@exodus/analytics-validation@3.20.0) (2026-11-17)
 
 ### Features

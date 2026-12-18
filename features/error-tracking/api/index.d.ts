@@ -14,7 +14,13 @@ export interface ErrorTrackingApi {
    * })
    * ```
    */
-  track(params: { error: Error; namespace: SafeString; context?: any }): Promise<void>
+  track(params: {
+    error: Error
+    namespace: SafeString
+    context?: any
+    /** false keeps the error in the local Safe Report only, never sent to remote error tracking */
+    remote?: boolean
+  }): Promise<void>
 }
 
 declare const errorTrackingApiDefinition: {

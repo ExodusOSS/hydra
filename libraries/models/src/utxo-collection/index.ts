@@ -4,7 +4,7 @@ import AddressSet from '../address-set/index.js'
 import type { UnitType } from '@exodus/currency'
 import type NumberUnit from '@exodus/currency'
 import { isNumberUnit } from '@exodus/currency'
-// eslint-disable-next-line no-restricted-imports -- TODO: Fix this the next time the file is edited.
+// oxlint-disable-next-line no-restricted-imports -- TODO: Fix this the next time the file is edited.
 import lodash from 'lodash'
 import { ModelIdSymbol } from '../constants.js'
 import type Tx from '../tx/index.js'
@@ -102,9 +102,10 @@ export default class UtxoCollection {
         utxo.address instanceof Address || addressMap,
         'Must pass addressMap if utxo.address is not of type Address'
       )
-      utxo.address = utxo.address instanceof Address ? utxo.address : addressMap![utxo.address]! // oxlint-disable-line @exodus/oxlint-plugin-hydra/no-param-reassign-prop-only
+      const address = utxo.address instanceof Address ? utxo.address : addressMap![utxo.address]!
       return {
         ...utxo,
+        address,
         value: isNumberUnit(utxo.value) ? utxo.value : currency!.parse(utxo.value as string),
       } as Utxo
     })
@@ -318,11 +319,17 @@ export default class UtxoCollection {
   }
 
   updateConfirmations(txs: Tx[]) {
+    const confirmationsByTxId = new Map<string | undefined, number>()
+    for (const tx of txs) {
+      if (!confirmationsByTxId.has(tx.txId)) {
+        confirmationsByTxId.set(tx.txId, tx.confirmations)
+      }
+    }
+
     return UtxoCollection.fromArray(
       this.toArray().map((utxo) => {
-        const tx = txs.find((tx) => tx.txId === utxo.txId)
-        if (tx) utxo.confirmations = tx.confirmations // oxlint-disable-line @exodus/oxlint-plugin-hydra/no-param-reassign-prop-only
-        return utxo
+        const confirmations = confirmationsByTxId.get(utxo.txId)
+        return confirmations === undefined ? utxo : { ...utxo, confirmations }
       }),
       { ...this }
     )

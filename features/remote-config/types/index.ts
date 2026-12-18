@@ -20,6 +20,8 @@ export type RemoteConfigData = {
 }
 
 export type RemoteConfigType = {
+  /** For injected modules reading the config atom. Waits for the first attempt or up to five seconds. */
+  whenReady?(): Promise<void>
   load(): Promise<void>
   stop(): void
   update(): void

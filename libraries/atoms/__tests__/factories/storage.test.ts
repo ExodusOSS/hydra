@@ -63,6 +63,69 @@ describe('createStorageAtomFactory', () => {
   })
 
   describe('maintain concurrency', () => {
+    it.each(['set', 'delete'] as const)(
+      'can read and update after storage.%s rejects',
+      async (method) => {
+        const atom = createStorageAtom({ key: 'record', defaultValue: '' })
+        await atom.set('saved')
+        jest.spyOn(storage, method).mockRejectedValueOnce(new Error('storage unavailable'))
+
+        const write = method === 'set' ? atom.set('unsaved') : atom.reset()
+        await expect(write).rejects.toThrow('storage unavailable')
+        await expect(atom.get()).resolves.toBe('saved')
+
+        await atom.set((previous) => previous + ' again')
+        await expect(storage.get('record')).resolves.toBe('saved again')
+      }
+    )
+
+    it('shares each stored object between readers and observers, including repeated writes', async () => {
+      const stored = { revision: 1 }
+      const storage = createInMemoryStorage<typeof stored>()
+      const atom = createStorageAtomFactory({ storage })({
+        key: 'record',
+        defaultValue: { revision: 0 },
+      })
+      await atom.set(stored)
+
+      const first = await atom.get()
+      const ready = pDefer()
+      const observed: (typeof first)[] = []
+      atom.observe((value) => {
+        observed.push(value)
+        ready.resolve()
+      })
+      await ready.promise
+      expect(observed[0]).toBe(first)
+
+      await atom.set(stored)
+      const second = await atom.get()
+      expect(observed).toHaveLength(2)
+      expect(observed[1]).toBe(second)
+      expect(second).not.toBe(first)
+
+      await atom.reset()
+      const reset = await atom.get()
+      expect(reset).toEqual({ revision: 0 })
+      expect(observed[2]).toBe(reset)
+    })
+
+    it('shares the replacement value when a slow storage read overlaps a write', async () => {
+      const stored = { revision: 1 }
+      const storage = createInMemoryStorage<typeof stored>()
+      const pending = pDefer<typeof stored>()
+      jest.spyOn(storage, 'get').mockReturnValueOnce(pending.promise)
+      const atom = createStorageAtomFactory({ storage })({ key: 'record' })
+
+      const reading = atom.get()
+      await atom.set(stored)
+      const current = atom.get()
+      pending.resolve({ revision: 0 })
+
+      expect(await reading).toBe(await current)
+      expect(await reading).toEqual(stored)
+    })
+
     it('should return cached value after setting', async () => {
       jest.spyOn(storage, 'get')
 

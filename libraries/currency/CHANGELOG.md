@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.4.4](https://github.com/ExodusMovement/exodus/compare/@exodus/currency@6.4.3...@exodus/currency@6.4.4) (2026-12-15)
+
+### Performance Improvements
+
+- **currency:** format base-unit balances directly ([#50859](https://github.com/ExodusMovement/exodus/issues/50859)) ([99e08fb](https://github.com/ExodusMovement/exodus/commit/99e08fb537957d3c61ad02a93cd501b21cad9878))
+
+## [6.4.3](https://github.com/ExodusMovement/exodus/compare/@exodus/currency@6.4.2...@exodus/currency@6.4.3) (2026-12-15)
+
+### Performance Improvements
+
+- **currency:** reduce allocations in rate conversions ([#50885](https://github.com/ExodusMovement/exodus/issues/50885)) ([73526fe](https://github.com/ExodusMovement/exodus/commit/73526febde79c01f3571fc54d05f7e122fbe8bf1))
+
 ## [6.4.2](https://github.com/ExodusMovement/exodus/compare/@exodus/currency@6.4.1...@exodus/currency@6.4.2) (2026-10-13)
 
 **Note:** Version bump only for package @exodus/currency

@@ -277,6 +277,50 @@ describe.each([
       }
     )
 
+    describe('seed writes', () => {
+      const passphrase = usePassword ? 'abracadabra' : undefined
+
+      const spyOnSeedWrites = () => {
+        const originalSet = wallet.walletStorage.set.bind(wallet.walletStorage)
+        const writes = []
+        wallet.walletStorage.set = async (key, value, opts) => {
+          if (key === 'seed') writes.push(value)
+          return originalSet(key, value, opts)
+        }
+
+        return writes
+      }
+
+      it('does not rewrite an identical stored seed', async () => {
+        await wallet.import({ mnemonic, passphrase })
+        const writes = spyOnSeedWrites()
+
+        await wallet.import({ mnemonic, passphrase })
+
+        expect(writes).toHaveLength(0)
+        expect(await wallet.getMnemonic({ passphrase })).toEqual(mnemonic)
+      })
+
+      it('rewrites the seed when importing a different mnemonic', async () => {
+        await wallet.import({ mnemonic, passphrase })
+        const writes = spyOnSeedWrites()
+
+        await wallet.import({ mnemonic: otherMnemonic, passphrase })
+
+        expect(writes).toHaveLength(1)
+        expect(await wallet.getMnemonic({ passphrase })).toEqual(otherMnemonic)
+      })
+
+      itAutoToUserPassphrase('stays unlockable after the passphrase is regenerated', async () => {
+        await wallet.import({ mnemonic })
+
+        await wallet.import({ mnemonic })
+
+        await expect(createWallet(walletOpts).unlock()).resolves.toBeDefined()
+        expect(await wallet.getMnemonic()).toEqual(mnemonic)
+      })
+    })
+
     describe('import', () => {
       it.each([
         [

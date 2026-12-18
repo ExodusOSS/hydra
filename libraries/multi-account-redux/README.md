@@ -45,3 +45,41 @@ const myReduxModule = {
   selectorDefinitions: [...helper.selectorDefinitions, ...customSelectorDefinitions],
 }
 ```
+
+## TypeScript projection inference
+
+Let the helper infer per-asset data from the initializer. Projection parameters, selector names,
+and return types are then inferred without annotating each selector:
+
+```ts
+const helper = createReduxModuleHelper({
+  slice: 'balances',
+  createInitialPerAssetData: () => ({ balance: 0 }),
+  assetSourceDataSelectors: [
+    { name: 'balance', selector: (data) => data?.balance ?? 0 },
+    { name: 'label', selector: (data) => String(data?.balance ?? 0) },
+  ],
+})
+```
+
+Projections receive `null` or `undefined` when an asset is unknown, or when no
+`createInitialPerAssetData` is given and the asset has no stored data. Handle that case in each
+selector.
+
+When supplying explicit data or asset types, use two calls so projection types can still be
+inferred:
+
+```ts
+type Balance = { balance: number }
+type Asset = { name: string; initialBalance: number }
+
+const helper = createReduxModuleHelper<Balance, Asset>()({
+  slice: 'balances',
+  createInitialPerAssetData: ({ asset }) => ({ balance: asset.initialBalance }),
+  assetSourceDataSelectors: [{ name: 'balance', selector: (data) => data?.balance ?? 0 }],
+})
+```
+
+The original `createReduxModuleHelper<Balance>({...})` form remains supported. With projections,
+it preserves the data type but widens projection names to strings and results to `unknown`.
+Use the two-call form for precise projection types.

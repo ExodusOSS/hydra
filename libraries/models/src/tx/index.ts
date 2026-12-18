@@ -1,6 +1,6 @@
 import assert from 'minimalistic-assert'
 import proxyFreeze from '@exodus/proxy-freeze'
-// eslint-disable-next-line no-restricted-imports -- TODO: Fix this the next time the file is edited.
+// oxlint-disable-next-line no-restricted-imports -- TODO: Fix this the next time the file is edited.
 import lodash from 'lodash'
 import type NumberUnit from '@exodus/currency'
 import { isNumberUnit, UnitType } from '@exodus/currency'
@@ -27,6 +27,64 @@ function parseCurrency(
 
 const coerceToObject = (obj: Tx | Partial<TxProps> | Partial<TxJson>) =>
   obj instanceof Tx ? obj.toJSON() : obj
+
+const stringArraysEqual = (a: string[], b: string[]) => {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false
+  }
+
+  return true
+}
+
+const numberUnitsEqual = (a?: NumberUnit, b?: NumberUnit) => {
+  if (a === b) return true
+  if (!a || !b) return false
+  return (
+    a.unitType.defaultUnit.power === b.unitType.defaultUnit.power &&
+    a.unitType.equals(b.unitType) &&
+    a.equals(b)
+  )
+}
+
+const unitTypesEqual = (a: UnitType, b: UnitType) => {
+  if (a === b) return true
+  const aUnits = a.units
+  const bUnits = b.units
+  const aKeys = Object.keys(aUnits)
+  if (aKeys.length !== Object.keys(bUnits).length) return false
+  for (const key of aKeys) {
+    if (aUnits[key]!.power !== bUnits[key]?.power) return false
+  }
+
+  return true
+}
+
+const currenciesEqual = (a: Record<string, UnitType>, b: Record<string, UnitType>) => {
+  if (a === b) return true
+  const aKeys = Object.keys(a)
+  if (aKeys.length !== Object.keys(b).length) return false
+  for (const key of aKeys) {
+    const bCurrency = b[key]
+    if (!bCurrency || !unitTypesEqual(a[key]!, bCurrency)) return false
+  }
+
+  return true
+}
+
+const addressSetsEqual = (a: AddressSet, b: AddressSet) => {
+  if (a === b) return true
+  if (a.size !== b.size) return false
+  const iterB = b[Symbol.iterator]()
+  for (const addrA of a) {
+    const addrB = iterB.next().value
+    if (!addrB || addrA.address !== addrB.address) return false
+    if (addrA.meta !== addrB.meta && !isEqual(addrA.meta, addrB.meta)) return false
+  }
+
+  return true
+}
 
 export interface TxJson {
   version?: number
@@ -199,7 +257,29 @@ export default class Tx {
   }
 
   equals(otherTx: Tx) {
-    return this === otherTx || isEqual(this.toJSON(), otherTx.toJSON())
+    if (this === otherTx) return true
+    if (!(otherTx instanceof Tx)) return false
+
+    return (
+      this.version === otherTx.version &&
+      this.txId === otherTx.txId &&
+      this.confirmations === otherTx.confirmations &&
+      this.dropped === otherTx.dropped &&
+      this.selfSend === otherTx.selfSend &&
+      this.to === otherTx.to &&
+      this.coinName === otherTx.coinName &&
+      this.feeCoinName === otherTx.feeCoinName &&
+      (this.error || null) === (otherTx.error || null) &&
+      this.date.getTime() === otherTx.date.getTime() &&
+      numberUnitsEqual(this.coinAmount, otherTx.coinAmount) &&
+      numberUnitsEqual(this.feeAmount, otherTx.feeAmount) &&
+      stringArraysEqual(this.from, otherTx.from) &&
+      stringArraysEqual(this.tokens, otherTx.tokens) &&
+      addressSetsEqual(this.addresses, otherTx.addresses) &&
+      currenciesEqual(this.currencies, otherTx.currencies) &&
+      (this.meta === otherTx.meta || isEqual(this.meta, otherTx.meta)) &&
+      (this.data === otherTx.data || isEqual(this.data, otherTx.data))
+    )
   }
 
   /*

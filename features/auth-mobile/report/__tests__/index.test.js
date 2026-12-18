@@ -49,6 +49,7 @@ describe('authReport', () => {
 
       const newAuth = {
         hasPin: false,
+        pinUnverifiable: false,
         hasBioAuth: false,
         biometry: 'Touch ID',
       }
@@ -77,6 +78,26 @@ describe('authReport', () => {
       hasBioAuth: true,
       hasDeviceAuth: false,
       deviceAuthStatus: 'available',
+    })
+  })
+
+  it('reports an unverifiable passcode', async () => {
+    const report = authReportDefinition.factory({ authAtom })
+    await authAtom.set({
+      hasPin: true,
+      pinUnverifiable: true,
+      hasBioAuth: false,
+      deviceAuthEnabled: false,
+      hasDeviceAuth: true,
+      deviceAuthUnavailable: false,
+      biometry: null,
+    })
+
+    expect(report.getSchema().parse(await report.export({ walletExists: true }))).toMatchObject({
+      hasPin: true,
+      pinUnverifiable: true,
+      hasDeviceAuth: true,
+      deviceAuthStatus: 'disabled',
     })
   })
 

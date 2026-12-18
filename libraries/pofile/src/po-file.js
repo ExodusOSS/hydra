@@ -5,10 +5,12 @@ class POFile {
   #entries = []
   #entryMap = new Map()
   #computedIdsEnabled = true
+  #header
 
-  constructor({ entries = [], computedIdsEnabled = true } = Object.create(null)) {
+  constructor({ entries = [], computedIdsEnabled = true, header } = Object.create(null)) {
     this.#entries = entries
     this.#computedIdsEnabled = computedIdsEnabled
+    this.#header = header
 
     entries.forEach((entry) =>
       this.#entryMap.set(this.#transformPlaceholders(entry.id, entry.context), entry)
@@ -17,6 +19,10 @@ class POFile {
 
   get entries() {
     return this.#entries.map((entry) => entry.toJSON())
+  }
+
+  get header() {
+    return this.#header
   }
 
   get size() {
@@ -76,7 +82,7 @@ class POFile {
 
   toString = () => {
     const entries = this.#entries.map((entry) => entry.toString())
-    return entries.join(`\n\n`)
+    return [this.#header, ...entries].filter((section) => section !== undefined).join(`\n\n`)
   }
 }
 

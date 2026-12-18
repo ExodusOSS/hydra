@@ -27,7 +27,7 @@ const groupAssetsByTickerAndName = (assets, options) => {
   const groups = Object.create(null)
 
   for (const asset of assets) {
-    if (asset.isCombined) continue
+    if (asset.isCombined || !shouldTokenJoinCombinedAsset(asset)) continue
 
     const key = getDynamicCombinedAssetKey(asset, options)
     if (!key) continue
@@ -47,9 +47,8 @@ const resolveDecimals = (assets) => {
   return Math.max(...decimals)
 }
 
-const createDynamicCombinedAssetDefinition = (assetGroup, { overrides }) => {
+const createDynamicCombinedAssetDefinition = (assetGroup, targetNames) => {
   const sortedAssets = [...assetGroup].sort(byName)
-  const targetNames = new Set(Object.values(overrides))
   const overrideTarget = sortedAssets.find((asset) => targetNames.has(asset.name))
   const primary = overrideTarget ?? sortedAssets[0]
   const members = [primary, ...sortedAssets.filter((asset) => asset !== primary)]
@@ -99,15 +98,13 @@ export const createDynamicCombinedAssetDefinitions = (
     assets: Object.fromEntries(assetList.map((asset) => [asset.name, asset])),
     overrides,
   }
-  const trustedAssets = assetList.filter(
-    (asset) => isTrustedAsset(asset) && !isTestnetVariant(asset)
-  )
-  const groups = groupAssetsByTickerAndName(trustedAssets, options)
+  const groups = groupAssetsByTickerAndName(assetList, options)
+  const targetNames = new Set(Object.values(overrides))
 
   const definitions = []
   for (const assetGroup of Object.values(groups)) {
     if (assetGroup.length >= MIN_ASSETS_TO_COMBINE) {
-      definitions.push(createDynamicCombinedAssetDefinition(assetGroup, options))
+      definitions.push(createDynamicCombinedAssetDefinition(assetGroup, targetNames))
     }
   }
 
@@ -131,3 +128,56 @@ export const findDynamicCombinedAssetForToken = (token, existingCombinedAssets, 
 
 export const shouldTokenJoinCombinedAsset = (token) =>
   isTrustedAsset(token) && !isTestnetVariant(token)
+
+export const createDynamicCombinedAssetIndex = (
+  assets,
+  { overrides = Object.create(null) } = {}
+) => {
+  const options = { assets, overrides }
+  const combinedNameByKey = new Map()
+  const memberNamesByKey = new Map()
+  const overriddenNamesByTarget = new Map()
+
+  for (const [name, target] of Object.entries(overrides)) {
+    if (!overriddenNamesByTarget.has(target)) overriddenNamesByTarget.set(target, [])
+    overriddenNamesByTarget.get(target).push(name)
+  }
+
+  const addCombined = (combined) => {
+    if (!combined.displayTicker || !combined.displayName) return
+    const key = createGroupKey(combined.displayTicker, combined.displayName)
+    if (!combinedNameByKey.has(key)) combinedNameByKey.set(key, combined.name)
+  }
+
+  const addMember = (asset) => {
+    if (asset.isCombined || !shouldTokenJoinCombinedAsset(asset)) return
+    const key = getDynamicCombinedAssetKey(asset, options)
+    if (!key) return
+    if (!memberNamesByKey.has(key)) memberNamesByKey.set(key, [])
+    memberNamesByKey.get(key).push(asset.name)
+  }
+
+  const add = (asset) => {
+    if (asset.isCombined) return addCombined(asset)
+
+    addMember(asset)
+    for (const name of overriddenNamesByTarget.get(asset.name) ?? []) {
+      if (name !== asset.name && assets[name]) addMember(assets[name])
+    }
+  }
+
+  for (const asset of Object.values(assets)) {
+    if (asset.isCombined) addCombined(asset)
+    else addMember(asset)
+  }
+
+  return {
+    add,
+    getKey: (asset) => getDynamicCombinedAssetKey(asset, options),
+    getCombined: (key) => {
+      const name = combinedNameByKey.get(key)
+      return name && assets[name]
+    },
+    getMembers: (key) => (memberNamesByKey.get(key) ?? []).map((name) => assets[name]),
+  }
+}

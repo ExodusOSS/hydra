@@ -14,10 +14,10 @@ import {
 } from './common.js'
 import type { AccountState, PerAssetData, SliceState } from './common.js'
 
-function toFirstUpper(value: string): string {
+function toFirstUpper<Value extends string>(value: Value): Capitalize<Value> {
   const first = value[0]
-  if (!first) return ''
-  return first.toUpperCase() + value.slice(1)
+  // allow: TypeScript cannot infer that uppercasing the first character implements Capitalize<Value>.
+  return (first ? first.toUpperCase() + value.slice(1) : '') as Capitalize<Value>
 }
 
 type AssetSourceKey = {
@@ -25,6 +25,8 @@ type AssetSourceKey = {
   assetName: string
   network?: string
 }
+type ActiveAssetSourceKey = Omit<AssetSourceKey, 'walletAccount'> & { walletAccount?: string }
+type Selector<State, Result> = (state: State) => Result
 
 export interface AssetInstance {
   name: string
@@ -33,51 +35,63 @@ export interface AssetInstance {
 
 type GetAssetInstance<TAsset extends AssetInstance = AssetInstance> = (assetName: string) => TAsset
 
-type CreateInitialPerAssetDataArgs<TAsset extends AssetInstance = AssetInstance> = {
-  state: SliceState
+type CreateInitialPerAssetDataArgs<TAssetData, TAsset extends AssetInstance = AssetInstance> = {
+  state: SliceState<TAssetData>
   asset: TAsset
 }
 
 type CreateInitialPerAssetData<TAssetData, TAsset extends AssetInstance = AssetInstance> = (
-  args: CreateInitialPerAssetDataArgs<TAsset>
+  args: CreateInitialPerAssetDataArgs<TAssetData, TAsset>
 ) => TAssetData
 
-export type AssetSourceDataSelector<TAssetData> = {
-  name: string
-  selector: (assetState: TAssetData) => unknown
+// allow: the default projection result is consumer-defined; inferred projection tuples retain each concrete result.
+export type AssetSourceDataSelector<TAssetData, Name extends string = string, Result = unknown> = {
+  name: Name
+  selector: (assetState: TAssetData | null | undefined) => Result
 }
 
 export type CreateReduxModuleHelperParams<
   TAssetData,
   TAsset extends AssetInstance = AssetInstance,
+  Projections extends readonly AssetSourceDataSelector<TAssetData>[] =
+    readonly AssetSourceDataSelector<TAssetData>[],
 > = {
   slice: string
   createInitialPerAssetData?: CreateInitialPerAssetData<TAssetData, TAsset>
-  assetSourceDataSelectors?: AssetSourceDataSelector<TAssetData>[]
+  assetSourceDataSelectors?: Projections
 }
 
-const getKeyFromAssetSource = ({ walletAccount, assetName, network }: AssetSourceKey): string =>
+const getKeyFromAssetSource = ({
+  walletAccount,
+  assetName,
+  network,
+}: ActiveAssetSourceKey): string =>
   network ? `${walletAccount}.${assetName}.${network}` : `${walletAccount}.${assetName}`
 
-export default function createStateHelperAndSelectors<
+function createStateHelperAndSelectors<
   TAssetData = PerAssetData[string],
   TAsset extends AssetInstance = AssetInstance,
+  const Projections extends readonly AssetSourceDataSelector<TAssetData>[] =
+    readonly AssetSourceDataSelector<TAssetData>[],
 >({
   slice, // deprecated, unused
   createInitialPerAssetData,
-  assetSourceDataSelectors = [],
-}: CreateReduxModuleHelperParams<TAssetData, TAsset>) {
+  assetSourceDataSelectors,
+}: CreateReduxModuleHelperParams<TAssetData, TAsset, Projections>) {
+  type State = SliceState<TAssetData>
+  type Account = AccountState<TAssetData>
+  type Assets = PerAssetData<TAssetData>
   if (!slice) throw new Error('expected string "slice" - the top level state key')
   const initialPerAssetData: CreateInitialPerAssetData<TAssetData, TAsset> =
     createInitialPerAssetData ?? (() => undefined as TAssetData) // allow: fallback for legacy callers omitting createInitialPerAssetData; original JS returned undefined here.
 
-  const createPerAccountState = (): AccountState => ({
+  const createPerAccountState = (): Account => ({
     error: null,
     loaded: false,
     data: {},
   })
 
-  const resetAccount = (state: SliceState, walletAccount: string): SliceState => {
+  const resetAccount = (state: State, walletAccount: string): State => {
     if (!walletAccount) throw new Error('expected walletAccount')
 
     return {
@@ -86,24 +100,24 @@ export default function createStateHelperAndSelectors<
     }
   }
 
-  const resetAsset = (state: SliceState, walletAccount: string, asset: TAsset): SliceState =>
+  const resetAsset = (state: State, walletAccount: string, asset: TAsset): State =>
     setAsset(state, walletAccount, asset.name, initialPerAssetData({ state, asset }))
 
-  const getAccount = (state: SliceState, walletAccount: string): AccountState | undefined => {
+  const getAccount = (state: State, walletAccount: string): Account | undefined => {
     if (!walletAccount) throw new Error('expected walletAccount')
     return state[walletAccount]
   }
 
-  const getAssets = (state: SliceState, walletAccount: string): PerAssetData | undefined => {
+  const getAssets = (state: State, walletAccount: string): Assets | undefined => {
     if (!walletAccount) throw new Error('expected walletAccount')
     return state[walletAccount]?.data
   }
 
   const getAsset = (
-    state: SliceState,
+    state: State,
     walletAccount: string,
     asset: AssetInstance | undefined
-  ): TAssetData | PerAssetData[string] | null => {
+  ): TAssetData | null | undefined => {
     if (!walletAccount) throw new Error('expected walletAccount')
     if (!asset) {
       console.warn(
@@ -117,22 +131,20 @@ export default function createStateHelperAndSelectors<
     return stored ?? initialPerAssetData({ state, asset: asset as TAsset })
   }
 
-  const setLoadingError = (
-    state: SliceState,
-    walletAccount: string,
-    error: AccountState['error']
-  ): SliceState => {
+  const setLoadingError = (state: State, walletAccount: string, error: Account['error']): State => {
     const reset = resetAccount(state, walletAccount)
     return updateAccount(reset, walletAccount, { error, loading: false })
   }
 
-  const createInitialState = (): SliceState => ({
+  const createInitialState = (): State => ({
     [WalletAccount.DEFAULT_NAME]: createPerAccountState(),
   })
 
   const createAccountAssetsSelectorDefinition = {
     id: 'createAccountAssetsSelector',
-    selectorFactory: <TState>(myStateSelector: (state: TState) => SliceState) =>
+    selectorFactory: <TState>(
+      myStateSelector: Selector<TState, State>
+    ): ((walletAccount: string) => Selector<TState, Assets | undefined>) =>
       memoize((walletAccount: string) =>
         createSelector(myStateSelector, (myState) => getAssets(myState, walletAccount))
       ),
@@ -144,7 +156,7 @@ export default function createStateHelperAndSelectors<
 
   const getAccountAssetsSelectorDefinition = {
     id: 'getAccountAssetsSelector',
-    resultFunction: (myState: SliceState) => (walletAccount: string) =>
+    resultFunction: (myState: State) => (walletAccount: string) =>
       getAssets(myState, walletAccount),
     dependencies: [
       //
@@ -154,8 +166,7 @@ export default function createStateHelperAndSelectors<
 
   const activeAccountAssetsSelectorDefinition = {
     id: 'activeAccountAssetsSelector',
-    resultFunction: (myState: SliceState, activeAccount: string) =>
-      getAssets(myState, activeAccount),
+    resultFunction: (myState: State, activeAccount: string) => getAssets(myState, activeAccount),
     dependencies: [
       //
       { selector: MY_STATE },
@@ -166,9 +177,9 @@ export default function createStateHelperAndSelectors<
   const createAssetSourceSelectorDefinition = {
     id: 'createAssetSourceSelector',
     selectorFactory: <TState>(
-      myStateSelector: (state: TState) => SliceState,
+      myStateSelector: (state: TState) => State,
       getAssetInstanceSelector: (state: TState) => GetAssetInstance<TAsset>
-    ) =>
+    ): ((source: AssetSourceKey) => Selector<TState, TAssetData | null | undefined>) =>
       memoize(
         ({ walletAccount, assetName }: AssetSourceKey) =>
           createSelector(myStateSelector, getAssetInstanceSelector, (myState, getAssetInstance) =>
@@ -187,12 +198,12 @@ export default function createStateHelperAndSelectors<
   const createAssetSourceSelectorOldDefinition = {
     id: 'createAssetSourceSelectorOld',
     resultFunction: (
-      myState: SliceState,
+      myState: State,
       activeWalletAccount: string,
       getAssetInstance: GetAssetInstance<TAsset>
     ) =>
       memoize(
-        ({ walletAccount = activeWalletAccount, assetName }: AssetSourceKey) =>
+        ({ walletAccount = activeWalletAccount, assetName }: ActiveAssetSourceKey) =>
           getAsset(myState, walletAccount, getAssetInstance(assetName)),
         getKeyFromAssetSource
       ),
@@ -207,7 +218,7 @@ export default function createStateHelperAndSelectors<
   const createBaseAssetSourceSelectorOldDefinition = {
     id: 'createBaseAssetSourceSelectorOld',
     resultFunction: (
-      myState: SliceState,
+      myState: State,
       activeWalletAccount: string,
       getAssetInstance: GetAssetInstance<TAsset>
     ) =>
@@ -227,9 +238,9 @@ export default function createStateHelperAndSelectors<
   const createBaseAssetSourceSelectorDefinition = {
     id: 'createBaseAssetSourceSelector',
     selectorFactory: <TState>(
-      myStateSelector: (state: TState) => SliceState,
+      myStateSelector: (state: TState) => State,
       getAssetInstanceSelector: (state: TState) => GetAssetInstance<TAsset>
-    ) =>
+    ): ((source: AssetSourceKey) => Selector<TState, TAssetData | null | undefined>) =>
       memoize(
         ({ walletAccount, assetName }: AssetSourceKey) =>
           createSelector(myStateSelector, getAssetInstanceSelector, (myState, getAssetInstance) =>
@@ -251,7 +262,7 @@ export default function createStateHelperAndSelectors<
     resultFunction: (
       activeWalletAccount: string,
       getAssetInstance: GetAssetInstance<TAsset>,
-      myState: SliceState
+      myState: State
     ) =>
       memoize((assetName: string) =>
         getAsset(myState, activeWalletAccount, getAssetInstance(assetName))
@@ -270,8 +281,8 @@ export default function createStateHelperAndSelectors<
     selectorFactory: <TState>(
       activeWalletAccountSelector: (state: TState) => string,
       getAssetInstanceSelector: (state: TState) => GetAssetInstance<TAsset>,
-      myStateSelector: (state: TState) => SliceState
-    ) =>
+      myStateSelector: (state: TState) => State
+    ): ((assetName: string) => Selector<TState, TAssetData | null | undefined>) =>
       memoize((assetName: string) =>
         createSelector(
           activeWalletAccountSelector,
@@ -294,8 +305,8 @@ export default function createStateHelperAndSelectors<
     selectorFactory: <TState>(
       activeWalletAccountSelector: (state: TState) => string,
       getAssetInstanceSelector: (state: TState) => GetAssetInstance<TAsset>,
-      myStateSelector: (state: TState) => SliceState
-    ) =>
+      myStateSelector: (state: TState) => State
+    ): ((assetName: string) => Selector<TState, TAssetData | null | undefined>) =>
       memoize((assetName: string) =>
         createSelector(
           activeWalletAccountSelector,
@@ -319,8 +330,8 @@ export default function createStateHelperAndSelectors<
     id: 'createIsWalletAccountLoadingSelectorOld',
     selectorFactory: <TState>(
       activeWalletAccountSelector: (state: TState) => string,
-      myStateSelector: (state: TState) => SliceState
-    ) =>
+      myStateSelector: (state: TState) => State
+    ): Selector<TState, (walletAccount?: string) => boolean> =>
       createSelector(
         activeWalletAccountSelector,
         myStateSelector,
@@ -337,7 +348,9 @@ export default function createStateHelperAndSelectors<
 
   const createIsWalletAccountLoadingSelectorDefinition = {
     id: 'createIsWalletAccountLoadingSelector',
-    selectorFactory: <TState>(myStateSelector: (state: TState) => SliceState) =>
+    selectorFactory: <TState>(
+      myStateSelector: Selector<TState, State>
+    ): ((walletAccount: string) => Selector<TState, boolean>) =>
       memoize((walletAccount: string) =>
         createSelector(myStateSelector, (subState) =>
           Boolean(getAccount(subState, walletAccount)?.loading)
@@ -348,7 +361,7 @@ export default function createStateHelperAndSelectors<
 
   const isActiveWalletAccountLoadingDefinition = {
     id: 'isActiveWalletAccountLoading',
-    resultFunction: (activeWalletAccount: string, subState: SliceState) =>
+    resultFunction: (activeWalletAccount: string, subState: State) =>
       Boolean(subState[activeWalletAccount]?.loading),
     dependencies: [
       //
@@ -361,7 +374,7 @@ export default function createStateHelperAndSelectors<
   const createIsWalletAccountLoadedSelectorOldDefinition = {
     id: 'createIsWalletAccountLoadedSelectorOld',
     resultFunction:
-      (activeWalletAccount: string, subState: SliceState) =>
+      (activeWalletAccount: string, subState: State) =>
       (walletAccount: string = activeWalletAccount) =>
         Boolean(subState[walletAccount]?.loaded),
     dependencies: [
@@ -374,7 +387,9 @@ export default function createStateHelperAndSelectors<
   // `createWalletAccountLoadedSelector` in old API
   const createIsWalletAccountLoadedSelectorDefinition = {
     id: 'createIsWalletAccountLoadedSelector',
-    selectorFactory: <TState>(myStateSelector: (state: TState) => SliceState) =>
+    selectorFactory: <TState>(
+      myStateSelector: Selector<TState, State>
+    ): ((walletAccount: string) => Selector<TState, boolean>) =>
       memoize((walletAccount: string) =>
         createSelector(myStateSelector, (subState) =>
           Boolean(getAccount(subState, walletAccount)?.loaded)
@@ -385,7 +400,7 @@ export default function createStateHelperAndSelectors<
 
   const isActiveWalletAccountLoadedDefinition = {
     id: 'isActiveWalletAccountLoaded',
-    resultFunction: (activeWalletAccount: string, subState: SliceState) =>
+    resultFunction: (activeWalletAccount: string, subState: State) =>
       Boolean(subState[activeWalletAccount]?.loaded),
     dependencies: [
       //
@@ -394,17 +409,21 @@ export default function createStateHelperAndSelectors<
     ],
   } as const
 
-  const withAssetSourceDataSelectors = assetSourceDataSelectors.flatMap(({ name, selector }) => {
-    const accountMapper = (accountAssets: PerAssetData | undefined) =>
-      // allow: PerAssetData stores heterogeneous values per Record<string, unknown>; consumer asserts the per-asset shape via TAssetData on createReduxModuleHelper.
-      mapValues(accountAssets ?? {}, (assetState) => selector(assetState as TAssetData))
+  const createProjectedDefinitions = <Name extends string, Result>({
+    name,
+    selector,
+  }: AssetSourceDataSelector<TAssetData, Name, Result>) => {
+    const accountMapper = (accountAssets: Assets | undefined) =>
+      mapValues(accountAssets ?? {}, (assetState) => selector(assetState))
 
     return [
       {
         id: `createAccountAssets${toFirstUpper(name)}Selector`,
         selectorFactory: <TState>(
-          createAccountAssetsSelector: (walletAccount: string) => (state: TState) => PerAssetData
-        ) =>
+          createAccountAssetsSelector: (
+            walletAccount: string
+          ) => (state: TState) => Assets | undefined
+        ): ((walletAccount: string) => Selector<TState, Record<string, Result>>) =>
           memoize((walletAccount: string) =>
             createSelector(createAccountAssetsSelector(walletAccount), accountMapper)
           ),
@@ -423,7 +442,7 @@ export default function createStateHelperAndSelectors<
       },
       {
         id: `getAccountAssets${toFirstUpper(name)}Selector`,
-        resultFunction: (getAccountAssets: (walletAccount: string) => PerAssetData) =>
+        resultFunction: (getAccountAssets: (walletAccount: string) => Assets | undefined) =>
           memoize((walletAccount: string) => accountMapper(getAccountAssets(walletAccount))),
         dependencies: [
           //
@@ -433,8 +452,10 @@ export default function createStateHelperAndSelectors<
       {
         id: `createAssetSource${toFirstUpper(name)}Selector`,
         selectorFactory: <TState>(
-          createAssetSourceSelector: (key: AssetSourceKey) => (state: TState) => TAssetData
-        ) =>
+          createAssetSourceSelector: (
+            key: AssetSourceKey
+          ) => (state: TState) => TAssetData | null | undefined
+        ): ((source: AssetSourceKey) => Selector<TState, Result>) =>
           memoize(
             (assetSource: AssetSourceKey) =>
               createSelector(createAssetSourceSelector(assetSource), (sourceData) =>
@@ -450,8 +471,10 @@ export default function createStateHelperAndSelectors<
       {
         id: `createActiveAssetSource${toFirstUpper(name)}Selector`,
         selectorFactory: <TState>(
-          createActiveAssetSourceSelector: (assetName: string) => (state: TState) => TAssetData
-        ) =>
+          createActiveAssetSourceSelector: (
+            assetName: string
+          ) => (state: TState) => TAssetData | null | undefined
+        ): ((assetName: string) => Selector<TState, Result>) =>
           memoize((assetName: string) =>
             createSelector(createActiveAssetSourceSelector(assetName), (sourceData) =>
               selector(sourceData)
@@ -465,11 +488,11 @@ export default function createStateHelperAndSelectors<
       {
         id: `getAssetSource${toFirstUpper(name)}Selector`,
         resultFunction: (
-          getAssetSource: (key: AssetSourceKey) => TAssetData,
+          getAssetSource: (key: AssetSourceKey) => TAssetData | null | undefined,
           activeWalletAccount: string
         ) =>
           memoize(
-            ({ assetName, walletAccount = activeWalletAccount }: AssetSourceKey) =>
+            ({ assetName, walletAccount = activeWalletAccount }: ActiveAssetSourceKey) =>
               selector(getAssetSource({ assetName, walletAccount })),
             getKeyFromAssetSource
           ),
@@ -480,7 +503,17 @@ export default function createStateHelperAndSelectors<
         ],
       },
     ] as const
-  })
+  }
+
+  type ProjectedDefinition<Projection> =
+    Projection extends AssetSourceDataSelector<TAssetData, infer Name, infer Result>
+      ? ReturnType<typeof createProjectedDefinitions<Name, Result>>[number]
+      : never
+
+  // allow: flatMap widens heterogeneous projection results; each generated definition retains its own name/result pair.
+  const withAssetSourceDataSelectors = (assetSourceDataSelectors ?? []).flatMap(
+    createProjectedDefinitions
+  ) as ProjectedDefinition<Projections[number]>[]
 
   return {
     // init
@@ -518,6 +551,64 @@ export default function createStateHelperAndSelectors<
       activeAccountAssetsSelectorDefinition,
       getAccountAssetsSelectorDefinition,
       ...withAssetSourceDataSelectors,
-    ] as readonly SelectorDefinition[], // allow: heterogeneous union of selectorFactory and resultFunction definitions; alt: discriminated tuple type would not preserve dependency-injection's ID-keyed lookup.
+    ] as const satisfies readonly SelectorDefinition[],
   }
 }
+
+type TypedReduxModuleHelper<TAssetData, TAsset extends AssetInstance> = {
+  <const Projections extends readonly AssetSourceDataSelector<TAssetData>[]>(
+    params: CreateReduxModuleHelperParams<TAssetData, TAsset, Projections> & {
+      assetSourceDataSelectors: Projections
+    }
+  ): ReturnType<typeof createStateHelperAndSelectors<TAssetData, TAsset, Projections>>
+  (
+    params: CreateReduxModuleHelperParams<TAssetData, TAsset, readonly []>
+  ): ReturnType<typeof createStateHelperAndSelectors<TAssetData, TAsset, readonly []>>
+  (
+    params: CreateReduxModuleHelperParams<TAssetData, TAsset>
+  ): ReturnType<typeof createStateHelperAndSelectors<TAssetData, TAsset>>
+}
+
+// A default projection tuple prevents contextual inference for unannotated selectors.
+function createReduxModuleHelper<
+  TAssetData,
+  TAsset extends AssetInstance,
+  const Projections extends readonly AssetSourceDataSelector<TAssetData>[],
+>(
+  params: CreateReduxModuleHelperParams<TAssetData, TAsset, Projections> & {
+    assetSourceDataSelectors: Projections
+  }
+): ReturnType<typeof createStateHelperAndSelectors<TAssetData, TAsset, Projections>>
+function createReduxModuleHelper<
+  TAssetData = PerAssetData[string],
+  TAsset extends AssetInstance = AssetInstance,
+>(
+  params: CreateReduxModuleHelperParams<TAssetData, TAsset, readonly []>
+): ReturnType<typeof createStateHelperAndSelectors<TAssetData, TAsset, readonly []>>
+// Fix explicit data/asset types in one call, then infer projections in the next.
+function createReduxModuleHelper<
+  TAssetData,
+  TAsset extends AssetInstance = AssetInstance,
+>(): TypedReduxModuleHelper<TAssetData, TAsset>
+// Legacy explicit type arguments preserve compatibility but cannot infer projection types.
+function createReduxModuleHelper<
+  TAssetData = PerAssetData[string],
+  TAsset extends AssetInstance = AssetInstance,
+>(
+  params: CreateReduxModuleHelperParams<TAssetData, TAsset>
+): ReturnType<typeof createStateHelperAndSelectors<TAssetData, TAsset>>
+function createReduxModuleHelper<
+  TAssetData = PerAssetData[string],
+  TAsset extends AssetInstance = AssetInstance,
+  const Projections extends readonly AssetSourceDataSelector<TAssetData>[] =
+    readonly AssetSourceDataSelector<TAssetData>[],
+>(params?: CreateReduxModuleHelperParams<TAssetData, TAsset, Projections>) {
+  if (params === undefined) {
+    return <const InferredProjections extends readonly AssetSourceDataSelector<TAssetData>[]>(
+      configuration: CreateReduxModuleHelperParams<TAssetData, TAsset, InferredProjections>
+    ) => createStateHelperAndSelectors(configuration)
+  }
+  return createStateHelperAndSelectors(params)
+}
+
+export default createReduxModuleHelper

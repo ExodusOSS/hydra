@@ -1,7 +1,7 @@
 {
   "name": "@exodus/formatting",
   "type": "module",
-  "version": "11.1.1",
+  "version": "11.1.2",
   "description": "Utils for formatting numbers, strings and money.",
   "author": "Exodus Movement, Inc.",
   "repository": {

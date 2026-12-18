@@ -126,7 +126,7 @@ const setupModules = async ({ balanceFields, fiatBalanceFields }) => {
     blockchainMetadataAtom,
   })
 
-  blockchainMetadata.load()
+  await blockchainMetadata.load()
   balancesAtom = createBalancesAtom()
   balances = createBalances({
     assetsAtom,
@@ -485,6 +485,44 @@ describe('fiat-balances', () => {
 
     await checkSnapshot()
   })
+
+  test.each(['balance first', 'rates first'])(
+    'uses the same rates for balances and deltas when updates overlap (%s)',
+    async (order) => {
+      await init({ balanceFields: ['balance'], fiatBalanceFields: ['balance'] })
+
+      const sol = assets.solana.currency.defaultUnit
+      const before = { exodus_0: { solana: { balance: sol(2) } } }
+      const after = { exodus_0: { solana: { balance: sol(3) } } }
+      await balancesAtom.set({ balances: before })
+      await waitUntil({
+        atom: fiatBalancesAtom,
+        predicate: ({ balances }) => balances.totals.balance.toDefaultNumber() === 100,
+      })
+
+      const totals = []
+      const unsubscribe = fiatBalancesAtom.observe(({ balances }) => {
+        totals.push(balances.totals.balance.toDefaultNumber())
+      })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      const updateBalance = () =>
+        balancesAtom.set({
+          balances: after,
+          changes: { exodus_0: { solana: { balance: { from: sol(2), to: sol(3) } } } },
+        })
+      const updateRates = () =>
+        ratesAtom.set({ USD: { ...defaultRates, SOL: { price: 100, priceUSD: 100 } } })
+      const updates =
+        order === 'balance first' ? [updateBalance, updateRates] : [updateRates, updateBalance]
+      await Promise.all(updates.map((update) => update()))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      unsubscribe()
+
+      expect(totals.at(-1)).toBe(300)
+      expect(totals.every((total) => [100, 150, 200, 300].includes(total))).toBe(true)
+    }
+  )
 
   test('does not recompute when all rates are invalid', async () => {
     await init({ balanceFields: ['balance'], fiatBalanceFields: ['balance'] })

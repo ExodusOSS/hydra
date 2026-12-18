@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.6.0](https://github.com/ExodusMovement/exodus/compare/@exodus/feature-flags@6.5.0...@exodus/feature-flags@6.6.0) (2026-12-16)
+
+### Features
+
+- feat(feature-flags): report which feature flags are on (#46883)
+
+### Bug Fixes
+
+- fix(feature-flags): wait for remote overrides before enabling flags at startup (#51314)
+
 ## [6.5.0](https://github.com/ExodusMovement/exodus/compare/@exodus/feature-flags@6.4.1...@exodus/feature-flags@6.5.0) (2026-10-09)
 
 ### Features

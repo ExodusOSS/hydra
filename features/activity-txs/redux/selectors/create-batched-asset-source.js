@@ -44,7 +44,11 @@ const collapseBatch = ({ batch, asset }) => {
 }
 
 const groupAndCollapseBatched = ({ txs, personalNotesWithBatchId, getAsset }) => {
-  const { NO_BATCH: unbatchedTransactions = [], ...batches } = groupBy(txs, (tx) =>
+  const firstBatchedIndex = txs.findIndex((tx) => personalNotesWithBatchId.get(tx.txId))
+  if (firstBatchedIndex === -1) return txs
+
+  const txsToGroup = firstBatchedIndex === 0 ? txs : txs.slice(firstBatchedIndex)
+  const { NO_BATCH: unbatchedTransactions = [], ...batches } = groupBy(txsToGroup, (tx) =>
     get(personalNotesWithBatchId.get(tx.txId), 'dapp.batch.id', 'NO_BATCH')
   )
   const batchedTransactions = Object.values(batches).map((batch) => {
@@ -52,7 +56,7 @@ const groupAndCollapseBatched = ({ txs, personalNotesWithBatchId, getAsset }) =>
     return collapseBatch({ batch, asset })
   })
 
-  return [...unbatchedTransactions, ...batchedTransactions]
+  return [...txs.slice(0, firstBatchedIndex), ...unbatchedTransactions, ...batchedTransactions]
 }
 
 const createBatchedAssetSourceSelectorDefinition = {

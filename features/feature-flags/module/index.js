@@ -184,7 +184,9 @@ class FeatureFlags {
 
     return inputsAtom.observe(
       (opts) =>
-        (opts.remoteOverrides || hasClientGeolocationDefault) &&
+        (opts.remoteOverrides ||
+          supportedOverrides.enabledOverride ||
+          hasClientGeolocationDefault) &&
         this.#setFeatureFlags({ ...opts, name })
     )
   }

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.4.0](https://github.com/ExodusMovement/exodus/compare/@exodus/public-key-provider@4.3.2...@exodus/public-key-provider@4.4.0) (2026-11-24)
+
+### Features
+
+- **public-key-provider:** add useMockedXpubs config flag ([#49868](https://github.com/ExodusMovement/exodus/issues/49868)) ([ddf030f](https://github.com/ExodusMovement/exodus/commit/ddf030f162a59a039fe6c1e0745d9e934f31d0f0))
+
 ## [4.3.2](https://github.com/ExodusMovement/exodus/compare/@exodus/public-key-provider@4.3.1...@exodus/public-key-provider@4.3.2) (2026-10-09)
 
 **Note:** Version bump only for package @exodus/public-key-provider

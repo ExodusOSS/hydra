@@ -58,9 +58,18 @@ describe('selectors', () => {
   test('createAssetSelector', () => {
     emitAssets(assetsByName)
 
-    expect(selectors.assets.createAssetSelector('bitcoin')(store.getState())).toEqual(
-      assetsByName.bitcoin
-    )
+    const bitcoinSelector = selectors.assets.createAssetSelector('bitcoin')
+    expect(bitcoinSelector).toBe(selectors.assets.createAssetSelector('bitcoin'))
+    expect(bitcoinSelector(store.getState())).toBe(assetsByName.bitcoin)
+  })
+
+  test('getAssetFromTicker', () => {
+    emitAssets(assetsByName)
+
+    const getAssetFromTicker = selectors.assets.getAssetFromTicker(store.getState())
+    expect(getAssetFromTicker('BTC')).toBe(assetsByName.bitcoin)
+    expect(getAssetFromTicker('USDC')).toBe(assetsByName.usdcoin)
+    expect(getAssetFromTicker('UNKNOWN')).toBeUndefined()
   })
 
   test('createBaseAssetSelector', () => {
@@ -110,11 +119,32 @@ describe('selectors', () => {
     expect(litecoinMultiAddressModeSelector(store.getState())).toEqual(true)
   })
 
+  test('createLegacyAddressMode', () => {
+    emitAssets(assetsByName)
+    const bitcoinLegacyAddressModeSelector = selectors.assets.createLegacyAddressMode('bitcoin')
+
+    expect(bitcoinLegacyAddressModeSelector(store.getState())).toBe(false)
+    handleEvent('legacyAddressMode', { bitcoin: true })
+    expect(bitcoinLegacyAddressModeSelector(store.getState())).toBe(true)
+  })
+
+  test('createTaprootAddressMode', () => {
+    emitAssets(assetsByName)
+    const bitcoinTaprootAddressModeSelector = selectors.assets.createTaprootAddressMode('bitcoin')
+
+    expect(bitcoinTaprootAddressModeSelector(store.getState())).toBe(false)
+    handleEvent('taprootAddressMode', { bitcoin: true })
+    expect(bitcoinTaprootAddressModeSelector(store.getState())).toBe(true)
+  })
+
   test('createDisabledPurposes', () => {
     emitAssets(assetsByName)
     const bitcoinDisabledPurposesSelector = selectors.assets.createDisabledPurposes('bitcoin')
 
-    expect(bitcoinDisabledPurposesSelector(store.getState())).toEqual([])
+    const defaultDisabledPurposes = bitcoinDisabledPurposesSelector(store.getState())
+    expect(defaultDisabledPurposes).toEqual([])
+    expect(bitcoinDisabledPurposesSelector(store.getState())).toBe(defaultDisabledPurposes)
+
     handleEvent('disabledPurposes', { bitcoin: [86] })
     expect(bitcoinDisabledPurposesSelector(store.getState())).toEqual([86])
   })

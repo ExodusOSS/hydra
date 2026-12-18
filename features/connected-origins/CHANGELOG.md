@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.3.2](https://github.com/ExodusMovement/exodus/compare/@exodus/connected-origins@4.3.1...@exodus/connected-origins@4.3.2) (2026-11-20)
+
+### Bug Fixes
+
+- **connected-origins:** stop one failed address lookup from failing writes ([#49612](https://github.com/ExodusMovement/exodus/issues/49612)) ([9f7af70](https://github.com/ExodusMovement/exodus/commit/9f7af7094330280dcde6b2a2d471b53b035fb961))
+
+## [4.3.1](https://github.com/ExodusMovement/exodus/compare/@exodus/connected-origins@4.3.0...@exodus/connected-origins@4.3.1) (2026-10-09)
+
+**Note:** Version bump only for package @exodus/connected-origins
+
 ## [4.3.0](https://github.com/ExodusMovement/exodus-hydra/compare/@exodus/connected-origins@4.2.0...@exodus/connected-origins@4.3.0) (2025-03-17)
 
 ### Features

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.5.0](https://github.com/ExodusMovement/exodus/compare/@exodus/cached-sodium-encryptor@1.4.4...@exodus/cached-sodium-encryptor@1.5.0) (2026-11-10)
+
+### Features
+
+- **fusion:** accept Uint8Array payloads and keys ([#45786](https://github.com/ExodusMovement/exodus/issues/45786)) ([ed821cf](https://github.com/ExodusMovement/exodus/commit/ed821cf5aa7bfcad400901c8c367ee51c2b87031))
+
 ## [1.4.4](https://github.com/ExodusMovement/exodus/compare/@exodus/cached-sodium-encryptor@1.4.3...@exodus/cached-sodium-encryptor@1.4.4) (2026-07-23)
 
 ### Bug Fixes

@@ -263,34 +263,37 @@ describe('availableAssetNamesByWalletAccountAtom', () => {
   })
 
   describe('Memoization behavior', () => {
-    it('should memoize results for same inputs', async () => {
-      const trezorAccount = new WalletAccount({
-        source: WalletAccount.TREZOR_SRC,
-        id: 'trezor_memo_1',
-        model: 'T',
-        index: 0,
-      })
-
-      const enabledWalletAccountsAtom = createInMemoryAtom({
-        defaultValue: {
-          [trezorAccount.toString()]: trezorAccount,
+    it('shares the updated selection across observers', async () => {
+      const account = new WalletAccount({ source: WalletAccount.EXODUS_SRC, index: 0 })
+      const name = account.toString()
+      const availableAssetNamesAtom = createInMemoryAtom({ defaultValue: ['bitcoin'] })
+      const atom = availableAssetNamesByWalletAccountAtomDefinition.factory({
+        assetsAtom: createInMemoryAtom({ defaultValue: { value: assets } }),
+        availableAssetNamesAtom,
+        enabledWalletAccountsAtom: createInMemoryAtom({ defaultValue: { [name]: account } }),
+        config: {
+          ...defaultConfig,
+          allowedBaseAssetNamesByWalletAccount: { [name]: ['bitcoin', 'ethereum'] },
         },
       })
 
-      const atom = availableAssetNamesByWalletAccountAtomDefinition.factory({
-        assetsAtom: createInMemoryAtom({ defaultValue: { value: assets } }),
-        availableAssetNamesAtom: createInMemoryAtom({
-          defaultValue: ['bitcoin', 'ethereum'],
-        }),
-        enabledWalletAccountsAtom,
-        config: defaultConfig,
-      })
+      const first = jest.fn()
+      const second = jest.fn()
+      const unsubscribeFirst = atom.observe(first)
+      const unsubscribeSecond = atom.observe(second)
+      try {
+        await new Promise(setImmediate)
+        await availableAssetNamesAtom.set(['bitcoin', 'ethereum', 'solana'])
+        await new Promise(setImmediate)
 
-      const result1 = await atom.get()
-      const result2 = await atom.get()
-
-      expect(result1).toEqual(result2)
-      expect(result1[trezorAccount.toString()]).toEqual(result2[trezorAccount.toString()])
+        const [firstSelection] = first.mock.lastCall!
+        const [secondSelection] = second.mock.lastCall!
+        expect(firstSelection).toEqual({ [name]: ['bitcoin', 'ethereum'] })
+        expect(secondSelection).toBe(firstSelection)
+      } finally {
+        unsubscribeFirst()
+        unsubscribeSecond()
+      }
     })
 
     it('should update when dependencies change', async () => {

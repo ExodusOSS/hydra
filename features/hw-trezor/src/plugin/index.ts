@@ -1,5 +1,5 @@
 import type { Definition } from '@exodus/dependency-types'
-import type { TrezorDiscovery } from '../module/discovery'
+import type { TrezorDiscovery } from '../module/discovery.js'
 
 type Dependencies = {
   trezorDiscovery: TrezorDiscovery

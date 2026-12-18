@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [18.0.2](https://github.com/ExodusMovement/exodus/compare/@exodus/wallet@18.0.1...@exodus/wallet@18.0.2) (2026-11-19)
+
+### Bug Fixes
+
+- **wallet:** do not rewrite an identical stored seed ([#49057](https://github.com/ExodusMovement/exodus/issues/49057)) ([8548f77](https://github.com/ExodusMovement/exodus/commit/8548f774444d56c09c657479ec970570082a61a1))
+
 ## [18.0.1](https://github.com/ExodusMovement/exodus/compare/@exodus/wallet@18.0.0...@exodus/wallet@18.0.1) (2026-10-09)
 
 **Note:** Version bump only for package @exodus/wallet

@@ -419,22 +419,29 @@ export default class NumberUnit {
     const noInstanceWarning =
       'WARNING: number-unit was cloned improperly and is no longer a NumberUnit instance'
     const unitString = unit.toString()
-    if (this._numberStringMap && this._numberStringMap.get(unitString)) {
-      return this._numberStringMap.get(unitString)!
-    }
+    const cached = this._numberStringMap?.get(unitString)
+    if (cached) return cached
 
     if (!this._numberStringMap) {
       deprecationWarning(noInstanceWarning)
     }
 
-    const numberUnit = unit === this.unit ? this : this.to(unit)
+    let value = this._number
+    let power = this.unit.power
+    if (unit !== this.unit) {
+      const resolvedUnit = typeof unit === 'string' ? this.unitType.units[unit] : unit
+      if (resolvedUnit && resolvedUnit.unitType === this.unit.unitType) {
+        // Units of the same currency share the same underlying integer.
+        power = resolvedUnit.power
+      } else {
+        const numberUnit = this.to(unit)
+        value = numberUnit._number
+        power = numberUnit.unit.power
+      }
+    }
 
-    // FIXME: we should either
-    // - stop accessing the private underlying `_number` instance
-    // - make it public
-    // - export a toRoundedNumberString() method
-    let number = numberUnit._number.toString(10)
-    if (numberUnit.unit.power === 0) {
+    let number = value.toString(10)
+    if (power === 0 || number === '0') {
       if (this._numberStringMap) this._numberStringMap.set(unitString, number)
       else deprecationWarning(noInstanceWarning)
 
@@ -448,11 +455,11 @@ export default class NumberUnit {
     }
 
     // insert decimal point
-    if (number.length < numberUnit.unit.power + 1) {
-      number = number.padStart(numberUnit.unit.power + 1, '0')
+    if (number.length < power + 1) {
+      number = number.padStart(power + 1, '0')
     }
 
-    number = number.slice(0, -numberUnit.unit.power) + '.' + number.slice(-numberUnit.unit.power)
+    number = number.slice(0, -power) + '.' + number.slice(-power)
 
     // remove extra zeros
     const pp = number.indexOf('.')

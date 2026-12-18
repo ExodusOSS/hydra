@@ -26,11 +26,11 @@ pnpm add -D metro-react-native-babel-preset
 
 ### Configuring Babel
 
-Then, create a file called `babel.config.js` in your project's root directory. The existence of this `babel.config.js` file will tell React Native to use your custom Babel configuration instead of its own. Then load this preset:
+Then, create a file called `babel.config.js` in your project's root directory. The existence of this `babel.config.js` file will tell React Native to use your custom Babel configuration instead of its own. Then load this preset with the `hermes-stable` transform profile. The option is required:
 
 ```
 {
-  "presets": ["module:metro-react-native-babel-preset"]
+  "presets": [["module:metro-react-native-babel-preset", { "unstable_transformProfile": "hermes-stable" }]]
 }
 ```
 

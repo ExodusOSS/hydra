@@ -1,5 +1,6 @@
 import { mapValues } from '@exodus/basic-utils'
 
+import type { AvailableAssetNamesByWalletAccount } from '../types.js'
 import selectorDefinitions from './selectors/index.js'
 
 export type AssetSourcesState = {
@@ -13,12 +14,12 @@ const initialState: AssetSourcesState = {
 const eventReducers = {
   availableAssetNamesByWalletAccount: (
     state: AssetSourcesState,
-    data: Record<string, string[]>
+    data: AvailableAssetNamesByWalletAccount
   ) => ({
     ...state,
     availableAssetNamesByWalletAccount: mapValues(
       data,
-      (assetNames: string[]) => new Set(assetNames)
+      (assetNames: readonly string[]) => new Set(assetNames)
     ),
   }),
 }

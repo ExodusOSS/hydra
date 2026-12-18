@@ -83,6 +83,7 @@ const config = [
   {
     // Intentionally pinned (non-caret) dependency ranges.
     files: [
+      'adapters/adapters-mobile/package.json',
       'libraries/firestore-sync/package.json',
       'libraries/dayjs/package.json',
       'features/fusion/package.json',

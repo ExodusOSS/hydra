@@ -1,6 +1,6 @@
 {
   "name": "@exodus/models",
-  "version": "13.3.3",
+  "version": "13.3.7",
   "description": "Containers for common business objects in the wild world of Exodus wallets",
   "type": "module",
   "main": "lib/index.js",

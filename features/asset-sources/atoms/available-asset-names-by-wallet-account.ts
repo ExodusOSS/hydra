@@ -207,66 +207,67 @@ const createAvailableAssetNamesByWalletAccountAtom = ({
     (baseAssetNames: string[]) => new Set(baseAssetNames)
   )
 
+  const selectSupportedAssetNames = (
+    { source, model, delegated }: WalletAccount,
+    assets: Assets,
+    availableAssetNames: string[]
+  ) => {
+    if (delegated) {
+      return delegatedAvailableAssetsSelector({
+        availableAssetNames,
+      })
+    }
+
+    if (source === WalletAccount.TREZOR_SRC) {
+      return trezorAvailableAssetsSelector({
+        assets,
+        model: model as TrezorModels | undefined,
+        availableAssetNames,
+      })
+    }
+
+    if (source === WalletAccount.LEDGER_SRC) {
+      return ledgerAvailableAssetsSelector({
+        assets,
+        model: model as LedgerModels | undefined,
+        availableAssetNames,
+      })
+    }
+
+    if (source === WalletAccount.PASSKEY_SRC) {
+      return passkeysAvailableAssetsSelector({
+        assets,
+        availableAssetNames,
+      })
+    }
+
+    return availableAssetNames
+  }
+
+  const selector = createSelector(
+    (state: CombinedAtomResult) => state.assets.value,
+    (state: CombinedAtomResult) => state.walletAccounts,
+    (state: CombinedAtomResult) => state.availableAssetNames,
+    (assets, walletAccounts, availableAssetNames) =>
+      mapValues(walletAccounts, (account: WalletAccount, walletAccount) => {
+        const assetNames = selectSupportedAssetNames(account, assets, availableAssetNames)
+        const baseAssetNames = allowedBaseAssetNameSets[walletAccount]
+        return baseAssetNames
+          ? filterByBaseAssetNames({ assetNames, assets, baseAssetNames })
+          : assetNames
+      })
+  )
+
   return dedupe(
-    compute({
+    compute<CombinedAtomResult, AvailableAssetNamesByWalletAccount>({
       atom: combine({
         walletAccounts: enabledWalletAccountsAtom,
         availableAssetNames: availableAssetNamesAtom,
         assets: assetsAtom,
       }) as Atom<CombinedAtomResult>,
-      selector: ({ assets, walletAccounts, availableAssetNames }: CombinedAtomResult) => {
-        const supportedAssetNamesByWalletAccount = mapValues(
-          walletAccounts,
-          ({ source, model, delegated }: WalletAccount) => {
-            if (delegated) {
-              return delegatedAvailableAssetsSelector({
-                availableAssetNames,
-              })
-            }
-
-            if (source === WalletAccount.TREZOR_SRC) {
-              return trezorAvailableAssetsSelector({
-                assets: assets.value,
-                model: model as TrezorModels | undefined,
-                availableAssetNames,
-              })
-            }
-
-            if (source === WalletAccount.LEDGER_SRC) {
-              return ledgerAvailableAssetsSelector({
-                assets: assets.value,
-                model: model as LedgerModels | undefined,
-                availableAssetNames,
-              })
-            }
-
-            if (source === WalletAccount.PASSKEY_SRC) {
-              return passkeysAvailableAssetsSelector({
-                assets: assets.value,
-                availableAssetNames,
-              })
-            }
-
-            return availableAssetNames
-          }
-        )
-
-        return mapValues(
-          supportedAssetNamesByWalletAccount,
-          (assetNames: string[], walletAccount) => {
-            const allowedBaseAssetNames = allowedBaseAssetNameSets[walletAccount]
-            if (!allowedBaseAssetNames) return assetNames
-
-            return filterByBaseAssetNames({
-              assetNames,
-              assets: assets.value,
-              baseAssetNames: allowedBaseAssetNames,
-            })
-          }
-        )
-      },
+      selector,
     }) as Atom<AvailableAssetNamesByWalletAccount>
-  ) as ReadonlyAtom<AvailableAssetNamesByWalletAccount>
+  )
 }
 
 export const availableAssetNamesByWalletAccountAtomDefinition = {

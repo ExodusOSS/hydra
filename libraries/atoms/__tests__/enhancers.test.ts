@@ -2,6 +2,7 @@ import createInMemoryStorage from '@exodus/storage-memory'
 import delay from 'delay'
 
 import {
+  compute,
   createInMemoryAtom,
   createStorageAtomFactory,
   difference,
@@ -40,6 +41,27 @@ describe('enhancers', () => {
     }
 
     await multiObservePromise
+  })
+
+  test('difference over a readonly atom', async () => {
+    const atom = createInMemoryAtom({ defaultValue: 1 })
+    const doubledDifferenceAtom = difference(
+      compute({ atom, selector: (value: number) => value * 2 })
+    )
+    const diffs: { previous: number | undefined; current: number }[] = []
+
+    const unobserve = doubledDifferenceAtom.observe((diff) => {
+      diffs.push(diff)
+    })
+    await new Promise(setImmediate)
+    await atom.set(2)
+    await new Promise(setImmediate)
+    unobserve()
+
+    expect(diffs).toEqual([
+      { previous: undefined, current: 2 },
+      { previous: 2, current: 4 },
+    ])
   })
 
   test('difference with skip initial value', async () => {

@@ -13,7 +13,17 @@ const waitUntil = <T>({ atom, predicate, rejectAfter }: Params<T>): Unobservable
   let timeout: ReturnType<typeof setTimeout>
   const promise = new Promise<T>((resolve, reject) => {
     unobserve = atom.observe((v) => {
-      if (predicate(v)) {
+      let matches: boolean
+      try {
+        matches = predicate(v)
+      } catch (error) {
+        clearTimeout(timeout)
+        unobserve()
+        reject(error)
+        return
+      }
+
+      if (matches) {
         clearTimeout(timeout)
         unobserve()
         resolve(v)

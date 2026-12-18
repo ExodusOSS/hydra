@@ -1,1 +1,1 @@
-export default 'balances'
+export { default } from '../lib/redux/id.js'

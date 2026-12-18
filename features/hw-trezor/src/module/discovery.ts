@@ -1,5 +1,5 @@
-import { TrezorDevice } from './device'
-import { ExodusTrezorEvents } from './exodus-trezor-events'
+import { TrezorDevice } from './device.js'
+import { ExodusTrezorEvents } from './exodus-trezor-events.js'
 import type { PlatformInfoAdapter } from '@exodus/platform-info'
 import type { Logger } from '@exodus/logger'
 import assert from 'minimalistic-assert'
@@ -12,34 +12,35 @@ import type {
 } from '@exodus/hw-common'
 import { DeviceUninitializedError } from '@exodus/hw-common'
 import type { Atom } from '@exodus/atoms'
-import type { HwTrezorConfig } from '../index'
+import type { HwTrezorConfig } from '../index.js'
+import type { Asset, ThpCredentialsAtom, ThpPairingCredentials } from './types.js'
 
 export class TrezorDiscovery implements HardwareWalletDiscovery {
   #events?: ExodusTrezorEvents
   #pairingPromptAtom: Atom<boolean>
-  #thpCredentialsAtom: Atom<any>
+  #thpCredentialsAtom: ThpCredentialsAtom
   #platformInfo: PlatformInfoAdapter
   #transportType: string
   #logger: Logger
   #bluetoothScannerTimeout: number
-  #assetsModule: any
+  #assetsAtom: Atom<{ value: Record<string, Asset> }>
   #listPromise?: Promise<HardwareWalletDescriptor[]>
   #isUnlocked: boolean = false
-  #cachedCredentials: any = undefined
-  #pendingCredentialsUpdate: any = undefined
+  #cachedCredentials: ThpPairingCredentials | undefined = undefined
+  #pendingCredentialsUpdate: ThpPairingCredentials | undefined = undefined
 
   constructor(
     platformInfo: PlatformInfoAdapter,
     pairingPromptAtom: Atom<boolean>,
-    thpCredentialsAtom: Atom<any>,
+    thpCredentialsAtom: ThpCredentialsAtom,
     logger: Logger,
     config: HwTrezorConfig,
-    assetsModule: any
+    assetsAtom: Atom<{ value: Record<string, Asset> }>
   ) {
     this.#pairingPromptAtom = pairingPromptAtom
     this.#thpCredentialsAtom = thpCredentialsAtom
     this.#platformInfo = platformInfo
-    this.#assetsModule = assetsModule
+    this.#assetsAtom = assetsAtom
     assert(typeof config.transportType === 'string', 'config.transportType must be a string')
     this.#transportType = config.transportType
     this.#logger = logger
@@ -60,15 +61,26 @@ export class TrezorDiscovery implements HardwareWalletDiscovery {
       })
     }
 
-    return new Promise<void>((resolve, reject) => {
-      this.#events!.on('error', reject)
-      this.#events!.init({
-        transport: this.#transportType,
+    try {
+      return await new Promise<void>((resolve, reject) => {
+        this.#events!.on('error', reject)
+        this.#events!.init({
+          transport: this.#transportType,
+        })
+        if (['bluetooth', 'bridge'].includes(this.#transportType)) {
+          setTimeout(resolve, this.#bluetoothScannerTimeout)
+        }
       })
-      if (['bluetooth', 'bridge'].includes(this.#transportType)) {
-        setTimeout(resolve, this.#bluetoothScannerTimeout)
+    } finally {
+      // If the scan settled without a device connecting, tear down the
+      // listener. Otherwise nearby-devices events fired after this point
+      // would re-trigger auto-connect / pairing prompts without the user
+      // explicitly asking to scan again. Matches `LedgerDiscovery.scan()`,
+      // which calls `stopScan()` on the same code path.
+      if (!this.connected) {
+        this.stopScan()
       }
-    })
+    }
   }
 
   stopScan = () => {
@@ -110,7 +122,7 @@ export class TrezorDiscovery implements HardwareWalletDiscovery {
     }
 
     const events = this.#events
-    const assetsModule = this.#assetsModule
+    const { value: assets } = await this.#assetsAtom.get()
     const descriptor = {
       name: features.label,
       manufacturer: 'trezor' as TrezorManufacturer,
@@ -118,7 +130,7 @@ export class TrezorDiscovery implements HardwareWalletDiscovery {
       transport: this.#transportType as TransportTypes,
       internalDescriptor: features.device_id,
       async get() {
-        return new TrezorDevice(events!, this, assetsModule)
+        return new TrezorDevice(events!, this, assets)
       },
     }
 
@@ -129,8 +141,8 @@ export class TrezorDiscovery implements HardwareWalletDiscovery {
     return this.#events?.connected ?? false
   }
 
-  submitPairingCode = async (code: string) => {
-    let result
+  submitPairingCode = async (code: string): Promise<ThpPairingCredentials | undefined> => {
+    let result: ThpPairingCredentials | undefined
     try {
       // Complete initial pairing with the code
       result = await this.#events?.processThpCodeEntry(code)
@@ -149,15 +161,24 @@ export class TrezorDiscovery implements HardwareWalletDiscovery {
         // Log but don't fail pairing if autoconnect request fails
         this.#logger.warn('Failed to get autoconnect credentials:', autoconnectError)
       }
-    } finally {
-      this.#cachedCredentials = result
 
-      if (this.#isUnlocked) {
-        await this.#thpCredentialsAtom.set(result)
-      } else {
-        this.#pendingCredentialsUpdate = result
+      // Only persist credentials on a successful pairing. A thrown
+      // processThpCodeEntry (wrong code, transport error, device disconnect,
+      // user cancellation) leaves `result` undefined; persisting that would
+      // wipe the full knownCredentials list and force the user to physically
+      // re-pair every previously paired Trezor.
+      if (result !== undefined) {
+        this.#cachedCredentials = result
+
+        if (this.#isUnlocked) {
+          await this.#thpCredentialsAtom.set(result)
+        } else {
+          this.#pendingCredentialsUpdate = result
+        }
       }
-
+    } finally {
+      // Clearing the prompt on both success and failure is intentional — the
+      // UI needs to leave the pairing screen either way.
       await this.#pairingPromptAtom.set(false)
     }
 

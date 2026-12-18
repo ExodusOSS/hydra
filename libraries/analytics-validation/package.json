@@ -1,6 +1,6 @@
 {
   "name": "@exodus/analytics-validation",
-  "version": "3.20.0",
+  "version": "3.22.0",
   "type": "module",
   "description": "JSON schemas for analytics events, to prevent sensitive data from being sent up to the infamous cloud",
   "author": "Exodus Movement, Inc.",

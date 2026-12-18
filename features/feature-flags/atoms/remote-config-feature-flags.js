@@ -1,10 +1,9 @@
 import { mapValues, pickBy } from '@exodus/basic-utils'
-import { compute } from '@exodus/atoms'
+import { blockUntil, compute } from '@exodus/atoms'
 import { createRemoteConfigAtomFactory } from '@exodus/remote-config-atoms'
 import normalizeRemoteConfigValue from './utils/normalize-remote-config-value.js'
 
-// oxlint-disable-next-line @exodus/oxlint-plugin-hydra/export-default-named
-export default {
+const remoteConfigFeatureFlagAtomsDefinition = {
   id: 'remoteConfigFeatureFlagAtoms',
   type: 'atom-collection',
   dependencies: ['config', 'remoteConfig'],
@@ -15,12 +14,18 @@ export default {
       ({ remoteConfig, featureFlagPlugin }) => remoteConfig?.path && !featureFlagPlugin
     )
 
-    return mapValues(remoteConfigurableFeatures, ({ remoteConfig }, name) =>
-      compute({
-        atom: createRemoteConfigAtom({ path: remoteConfig.path }),
+    // Older remote-config implementations only expose the cached atom.
+    const unblock = async () => remoteConfig.whenReady?.()
+
+    return mapValues(remoteConfigurableFeatures, ({ remoteConfig }) => {
+      const atom = createRemoteConfigAtom({ path: remoteConfig.path })
+      return compute({
+        atom: remoteConfig.supportedOverrides.enabled ? blockUntil({ atom, unblock }) : atom,
         selector: normalizeRemoteConfigValue,
       })
-    )
+    })
   },
   public: true,
 }
+
+export default remoteConfigFeatureFlagAtomsDefinition

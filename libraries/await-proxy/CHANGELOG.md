@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.2.3](https://github.com/ExodusMovement/exodus/compare/@exodus/await-proxy@1.2.2...@exodus/await-proxy@1.2.3) (2026-10-09)
+
+**Note:** Version bump only for package @exodus/await-proxy
+
 ## [1.2.2](https://github.com/ExodusMovement/hydra/compare/@exodus/await-proxy@1.2.1...@exodus/await-proxy@1.2.2) (2024-11-01)
 
 ### Reverts

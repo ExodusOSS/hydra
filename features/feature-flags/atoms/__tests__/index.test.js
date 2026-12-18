@@ -9,6 +9,7 @@ import {
   featureFlagsAtomDefinition,
   remoteConfigFeatureFlagAtomsDefinition,
 } from '../../atoms/index.js'
+import featureFlagsDefinition from '../../module/index.js'
 import createRemoteConfigWithData from '../../shared/__tests__/dummy-remote-config.js'
 
 jest.useFakeTimers()
@@ -210,5 +211,62 @@ describe('featureFlagsAtom', () => {
       btcMode: { isOn: true },
       dogeMode: { isOn: false },
     })
+  })
+})
+
+describe('startup with an enabled override', () => {
+  it.each([
+    ['disabled', false, false, false],
+    ['disabled after a cached enable', false, false, true],
+    ['enabled', true, true, false],
+    ['missing', undefined, true, true],
+    ['offline with cached config', null, false, true],
+    ['offline without cache', null, true, false],
+  ])('%s', async (_, remoteValue, expected, persisted) => {
+    const localDefaults = { available: true, enabled: true }
+    const features = {
+      local: { localDefaults },
+      markets: {
+        localDefaults,
+        persisted,
+        remoteConfig: {
+          path: 'markets',
+          supportedOverrides: { enabled: true, geolocation: true, shutdownSemver: true },
+        },
+      },
+    }
+    const deps = setup({ features, remoteConfigValue: { markets: remoteValue } })
+    const { storage, remoteConfig, remoteConfigAtom, featureFlagsAtom } = deps
+    if (persisted) await storage.set('markets', { isOn: true })
+    if (persisted) await remoteConfigAtom.set({ config: { markets: remoteValue !== null } })
+    const flags = featureFlagsDefinition.factory({
+      ...deps,
+      geolocationAtom: createInMemoryAtom({ defaultValue: { countryCode: 'FR' } }),
+      getBuildMetadata: async () => ({ version: '1.0.0' }),
+    })
+    const seen = []
+    const unsubscribe = featureFlagsAtom.observe(({ markets }) => seen.push(markets.isOn))
+    await flags.load()
+    await jest.advanceTimersByTimeAsync(1)
+    expect(await flags.isEnabled('local')).toBe(true)
+    expect(await flags.isEnabled('markets')).toBe(false)
+    expect(seen).toEqual([false])
+
+    if (remoteValue === null) {
+      await jest.advanceTimersByTimeAsync(5000)
+    } else {
+      await remoteConfig.update()
+      await jest.advanceTimersByTimeAsync(1)
+    }
+    expect(await flags.isEnabled('markets')).toBe(expected)
+    expect(seen.at(-1)).toBe(expected)
+    if (!expected) expect(seen).not.toContain(true)
+
+    await remoteConfigAtom.set({ config: { markets: !expected } })
+    await jest.advanceTimersByTimeAsync(1)
+    expect(await flags.isEnabled('markets')).toBe(!expected)
+    unsubscribe()
+    flags.stop()
+    remoteConfig.stop()
   })
 })

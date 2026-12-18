@@ -1,6 +1,6 @@
 {
   "name": "@exodus/activity-txs",
-  "version": "6.1.9",
+  "version": "6.2.6",
   "description": "The activity-txs feature",
   "author": "Exodus Movement, Inc.",
   "repository": {
@@ -51,6 +51,7 @@
     "@exodus/available-assets": "workspace:^",
     "@exodus/bitcoin-plugin": "^2.0.0",
     "@exodus/connected-origins": "workspace:^",
+    "@exodus/currency": "workspace:^",
     "@exodus/error-tracking": "workspace:^",
     "@exodus/fiat-ramp": "workspace:^",
     "@exodus/logger": "workspace:^",

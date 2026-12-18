@@ -1,6 +1,6 @@
 {
   "name": "@exodus/assets-feature",
-  "version": "9.7.1",
+  "version": "10.0.2",
   "license": "MIT",
   "description": "This Exodus SDK feature provides access to instances of all blockchain asset adapters supported by the wallet, and enables you to search for and add custom tokens at runtime.",
   "type": "module",
@@ -48,8 +48,7 @@
     "lodash": "^4.17.21",
     "make-concurrent": "^5.4.0",
     "minimalistic-assert": "^1.0.1",
-    "ms": "^2.1.3",
-    "reselect": "^3.0.1"
+    "ms": "^2.1.3"
   },
   "devDependencies": {
     "@exodus/bip32": "workspace:^",

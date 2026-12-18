@@ -1,4 +1,4 @@
-import type { ExodusTrezorEvents } from './exodus-trezor-events'
+import type { ExodusTrezorEvents } from './exodus-trezor-events.js'
 import { createMeta } from '@exodus/trezor-meta'
 import { fromBase58 } from '@exodus/bytes/base58.js'
 import { md5 } from '@noble/hashes/legacy.js'
@@ -23,16 +23,9 @@ import {
   WrongWalletSelectedError,
   PassphraseProtectionEnableFailedError,
 } from '@exodus/hw-common'
+import type { Asset, EIP712TypedData } from './types.js'
 
-interface EIP712Message {
-  types: Record<string, { name: string; type: string }[]>
-  primaryType: string
-  domain: Record<string, unknown>
-  message: Record<string, unknown>
-  [key: string]: unknown
-}
-
-function isEIP712Message(message: Record<string, unknown>): message is EIP712Message {
+function isEIP712Message(message: Record<string, unknown>): message is EIP712TypedData {
   const ownKeys = ['types', 'primaryType', 'domain', 'message']
   const candidateKeys = Object.keys(message)
 
@@ -49,17 +42,20 @@ export class TrezorDevice implements HardwareWalletDevice {
   #descriptor: HardwareWalletDescriptor
   #assetNames: string[]
 
-  constructor(events: ExodusTrezorEvents, descriptor: HardwareWalletDescriptor, assetsModule: any) {
+  constructor(
+    events: ExodusTrezorEvents,
+    descriptor: HardwareWalletDescriptor,
+    assets: Record<string, Asset>
+  ) {
     this.#events = events
     this.#descriptor = descriptor
 
-    const assets = assetsModule.getAssets()
     const trezorMeta = createMeta(assets)
     const model = descriptor.model
 
     this.#assetNames = trezorMeta.ASSETS_BY_MODEL[model]!.filter((assetName) => {
       const asset = assets[assetName]
-      return asset.baseAsset.name === assetName
+      return asset?.baseAsset.name === assetName
     })
   }
 
@@ -135,8 +131,8 @@ export class TrezorDevice implements HardwareWalletDevice {
         segwit: ['bitcoin', 'bitcoinregtest'].includes(params.assetName),
       })
       return address
-    } catch (error: any) {
-      if (error.code === TREZOR_ACTION_CANCELLED_CODE) {
+    } catch (error) {
+      if ((error as { code?: string }).code === TREZOR_ACTION_CANCELLED_CODE) {
         throw new UserRefusedError(true)
       }
 
@@ -145,7 +141,7 @@ export class TrezorDevice implements HardwareWalletDevice {
   }
 
   getXPub: (params: GetXPubParams) => Promise<string> = async ({ assetName, derivationPath }) => {
-    // eslint-disable-next-line @exodus/hydra/no-asset-conditions
+    // oxlint-disable-next-line @exodus/oxlint-plugin-hydra/no-asset-conditions
     if (['solana', 'ethereum'].includes(assetName)) {
       throw new XPubUnsupportedError()
     }
@@ -177,8 +173,8 @@ export class TrezorDevice implements HardwareWalletDevice {
       )
 
       return signatures ?? [{ signature, publicKey }]
-    } catch (error: any) {
-      if (error.code === TREZOR_ACTION_CANCELLED_CODE) {
+    } catch (error) {
+      if ((error as { code?: string }).code === TREZOR_ACTION_CANCELLED_CODE) {
         throw new UserRefusedError(true)
       }
 
@@ -189,7 +185,7 @@ export class TrezorDevice implements HardwareWalletDevice {
   signMessage: (params: SignMessageParams<Message>) => Promise<Bytes> = async (params) => {
     try {
       const message = params.message as Message & {
-        EIP712Message?: EIP712Message
+        EIP712Message?: EIP712TypedData
       }
 
       const derivationPath = params.derivationPath.replace('m/', '')
@@ -213,8 +209,8 @@ export class TrezorDevice implements HardwareWalletDevice {
       }
 
       assert(false, 'rawMessage or EIP712Message must be specified')
-    } catch (error: any) {
-      if (error.code === TREZOR_ACTION_CANCELLED_CODE) {
+    } catch (error) {
+      if ((error as { code?: string }).code === TREZOR_ACTION_CANCELLED_CODE) {
         throw new UserRefusedError(true)
       }
 

@@ -233,6 +233,7 @@ export const XOPAY_ORDER_STATUS = {
   __proto__: null,
   completed: 'COMPLETED',
   error: 'ERROR',
+  expired: 'EXPIRED',
   failed: 'FAILED',
   in_progress: 'IN_PROGRESS',
 } as const
@@ -242,7 +243,11 @@ export const ORDER_STATUS_TO_XOPAY_STATUS = {
   [ORDER_STATUS.action_required]: [],
   [ORDER_STATUS.complete]: [XOPAY_ORDER_STATUS.completed],
   [ORDER_STATUS.expired]: [],
-  [ORDER_STATUS.failed]: [XOPAY_ORDER_STATUS.error, XOPAY_ORDER_STATUS.failed],
+  [ORDER_STATUS.failed]: [
+    XOPAY_ORDER_STATUS.error,
+    XOPAY_ORDER_STATUS.expired,
+    XOPAY_ORDER_STATUS.failed,
+  ],
   [ORDER_STATUS.in_progress]: [XOPAY_ORDER_STATUS.in_progress],
 } as const
 

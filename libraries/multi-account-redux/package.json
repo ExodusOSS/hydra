@@ -1,6 +1,6 @@
 {
   "name": "@exodus/multi-account-redux",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "homepage": "https://github.com/ExodusMovement/exodus/tree/master/libs/libraries/multi-account-redux",
   "license": "MIT",
   "author": "Exodus Movement, Inc.",

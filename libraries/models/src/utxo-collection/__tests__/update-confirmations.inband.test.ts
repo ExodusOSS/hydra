@@ -24,8 +24,17 @@ test('updateConfirmations()', function (t) {
     txId,
     confirmations: 1,
   }
+  const original = utxos
   utxos = utxos.updateConfirmations([updatedTx as never])
 
+  t.assert(
+    original
+      .getTxIdUtxos(txId)
+      .toArray()
+      .every((utxo) => utxo.confirmations === 0),
+    'original collection is not mutated in place'
+  )
+  t.assert(!original.equals(utxos), 'updated collection differs from original')
   t.assert(
     utxos
       .getTxIdUtxos(txId)

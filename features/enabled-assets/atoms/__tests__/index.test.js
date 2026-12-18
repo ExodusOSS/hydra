@@ -99,6 +99,20 @@ describe('atoms', () => {
           ethereum: true,
         })
       })
+
+      it('returns the same object while the enabled assets stay the same', async () => {
+        await availableAssetsAtom.set(
+          ['bitcoin', 'ethereum'].map((assetName) => ({ assetName, reason: 'assets-load' }))
+        )
+        await enabledAndDisabledAssetsAtom.set({ disabled: { bitcoin: false } })
+        const previous = await enabledAssetsAtom.get()
+
+        await enabledAndDisabledAssetsAtom.set({ disabled: { bitcoin: false, solana: false } })
+        expect(await enabledAssetsAtom.get()).toBe(previous)
+
+        await enabledAndDisabledAssetsAtom.set({ disabled: { bitcoin: false, ethereum: false } })
+        expect(await enabledAssetsAtom.get()).toEqual({ bitcoin: true, ethereum: true })
+      })
     })
   })
 })

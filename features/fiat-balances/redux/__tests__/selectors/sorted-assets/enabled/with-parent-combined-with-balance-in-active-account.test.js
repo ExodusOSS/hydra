@@ -1,7 +1,7 @@
 import { assetsListToObject, connectAssets } from '@exodus/assets'
 import _assets from '@exodus/assets-base'
+import { combinedAssetsList as _combinedAssets } from '@exodus/assets-test-meta'
 import { pick } from '@exodus/basic-utils'
-import _combinedAssets from '@exodus/combined-assets-meta'
 import { WalletAccount } from '@exodus/models'
 
 import { createFiatNumberUnit, setup } from '../../../utils.js'
@@ -84,7 +84,7 @@ describe('sorted assets selectors', () => {
         name: 'ethereum',
       },
       {
-        balance: '15 _usdcoin_USDC',
+        balance: '15 _USDCOIN',
         fiatValue: '15 USD',
         name: '_usdcoin',
       },
@@ -157,7 +157,7 @@ describe('sorted assets selectors', () => {
         name: 'ethereum',
       },
       {
-        balance: '15 _usdcoin_USDC',
+        balance: '15 _USDCOIN',
         fiatValue: '15 USD',
         name: '_usdcoin',
       },

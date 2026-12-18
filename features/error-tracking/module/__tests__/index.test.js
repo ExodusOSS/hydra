@@ -133,6 +133,31 @@ test('remote error tracking', async () => {
   expect(trackRemoteError).toHaveBeenCalledWith({ error: new Error('message1'), context: {} })
 })
 
+test('remote: false keeps the error local', async () => {
+  const errorsAtom = createErrorsAtom()
+
+  const trackRemoteError = jest.fn()
+  const errorTracking = errorTrackingDefinition.factory({
+    errorsAtom,
+    remoteErrorTrackingEnabledAtom: createInMemoryAtom({ defaultValue: true }),
+    remoteErrorTracking: { track: trackRemoteError },
+    config: { maxErrorsCount: 10 },
+    logger: console,
+  })
+
+  await errorTracking.track({
+    error: new Error('message1'),
+    context: {},
+    namespace: safeString`test`,
+    remote: false,
+  })
+
+  await new Promise(setImmediate)
+  const { errors } = await errorsAtom.get()
+  expect(errors[0].error.message).toEqual('message1')
+  expect(trackRemoteError).not.toHaveBeenCalled()
+})
+
 test('error propagation: local error', async () => {
   const errorsAtom = createErrorsAtom()
   errorsAtom.set = () => Promise.reject(new Error('local failed'))

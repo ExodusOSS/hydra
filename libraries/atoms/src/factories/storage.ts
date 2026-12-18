@@ -1,5 +1,5 @@
 import createSimpleObserver from '../simple-observer.js'
-import enforceObservableRules from '../enforce-rules.js'
+import { createObservable, freezeValue } from '../enforce-rules.js'
 import type { Atom, ResettableListener } from '../utils/types.js'
 import type { Storage } from '@exodus/storage-interface'
 
@@ -31,27 +31,24 @@ const _createStorageAtomFactory = <T = unknown>({ storage }: { storage: Storage 
     const { notify, observe, listeners } = createSimpleObserver<T | undefined>({ enable: true })
 
     let canUseCached = false
-    let cached: T | undefined
+    let snapshot: T | undefined
     let pendingWrite: Promise<void> | undefined
 
     // enforce-rules make it non concurrent
     const set = async (value: T | undefined) => {
       version++
-      pendingWrite = (async () => {
-        if (value === undefined) {
-          await storage.delete(key)
-          canUseCached = false
-        } else {
-          await storage.set(key, value)
-          canUseCached = true
-        }
-
-        cached = value
+      snapshot = undefined
+      canUseCached = false
+      try {
+        pendingWrite = value === undefined ? storage.delete(key) : storage.set(key, value)
+        await pendingWrite
+      } finally {
         pendingWrite = undefined
-      })()
+      }
 
-      await pendingWrite
-      await notify(value)
+      snapshot = freezeValue(value === undefined ? defaultValue : value)
+      canUseCached = value !== undefined
+      await notify(snapshot)
 
       if (!canUseCached && listeners.length > 0) {
         listeners.forEach((listener) => (listener as ResettableListener<T>).resetCallState())
@@ -64,7 +61,7 @@ const _createStorageAtomFactory = <T = unknown>({ storage }: { storage: Storage 
       }
 
       if (canUseCached) {
-        return cached
+        return snapshot
       }
 
       const currentVersion = version
@@ -74,22 +71,18 @@ const _createStorageAtomFactory = <T = unknown>({ storage }: { storage: Storage 
         return get()
       }
 
-      cached = value
-      canUseCached = true
+      if (value === undefined) {
+        // After reset, the default has already been delivered to observers.
+        snapshot ??= freezeValue(defaultValue)
+      } else {
+        snapshot = freezeValue(value)
+      }
 
-      return value
+      canUseCached = true
+      return snapshot
     }
 
-    return enforceObservableRules({
-      get,
-      set,
-      observe,
-      defaultValue,
-      // Making the "get" concurrent is a perf win on boot
-      // since it prevents queueing up a flood of storage reads
-      // and forces the usage of the in-memory cached value instead
-      makeGetNonConcurrent: true,
-    }) as Atom<T | D>
+    return createObservable({ get, set, observe, makeGetNonConcurrent: true }) as Atom<T | D>
   }
 
   return createStorageAtom

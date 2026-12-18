@@ -2,7 +2,7 @@
   "name": "@exodus/auth-mobile",
   "author": "Exodus Movement, Inc.",
   "license": "MIT",
-  "version": "6.9.6",
+  "version": "6.10.0",
   "description": "Module to simplify dealing with mobile device authentication mechanisms",
   "homepage": "https://github.com/ExodusMovement/exodus/tree/master/libs/features/auth-mobile",
   "bugs": {

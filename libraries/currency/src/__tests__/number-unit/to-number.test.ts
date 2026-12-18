@@ -1,6 +1,6 @@
 import assert from 'assert'
 
-import { ethereum } from '../_fixtures.js'
+import { bitcoin, ethereum } from '../_fixtures.js'
 
 test('should convert to a JavaScript number', () => {
   const _num = 12_134.078_582_082_819
@@ -28,6 +28,10 @@ test('should convert to correct unit #3', () => {
   const actual = ethereum.ETH(_num).toBase().toNumber()
   const expected = 1.213_407_858_208_2e22
   assert.strictEqual(actual, expected)
+})
+
+test('rejects a unit from a different currency even when the amount is zero', () => {
+  expect(() => ethereum.wei(0).toNumber(bitcoin.BTC)).toThrow('Incompatible unit types')
 })
 
 test('should work with caching', () => {

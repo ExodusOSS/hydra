@@ -30,11 +30,20 @@ export default function filter<
       return value as FilteredValue<A, P>
     }
 
-    return new Promise<FilteredValue<A, P>>((resolve) => {
+    return new Promise<FilteredValue<A, P>>((resolve, reject) => {
       const unsubscribe = atom.observe((value) => {
-        if (predicate(value)) {
+        let matches: unknown
+        try {
+          matches = predicate(value)
+        } catch (error) {
           unsubscribe()
-          resolve(value)
+          reject(error)
+          return
+        }
+
+        if (matches) {
+          unsubscribe()
+          resolve(value as FilteredValue<A, P>)
         }
       })
     })

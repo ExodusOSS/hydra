@@ -1,6 +1,6 @@
 {
   "name": "@exodus/await-proxy",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "author": "Exodus Movement, Inc.",
   "description": "Proxies a module and delays all module calls",
   "repository": {

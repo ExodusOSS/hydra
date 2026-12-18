@@ -911,7 +911,7 @@ describe('createAssetSourceBaseActivity', () => {
     expect(flrResult[0].id).toEqual('swap.flare.chained-algo-flr')
   })
 
-  test('should suppress an orphaned bridge leg when the server linked only one leg', () => {
+  test('suppresses one opposite bridge leg per partially linked swap', () => {
     const { store, selectors, handleEvent, assets } = setup()
 
     const CHAINED_ORDER = {
@@ -938,52 +938,42 @@ describe('createAssetSourceBaseActivity', () => {
     handleEvent('activityTxs', {
       exodus_0: {
         ethereum: [
-          {
-            txId: 'leg1-tx',
+          { txId: 'leg1-tx', coinAmount: '5 ETH' },
+          { txId: 'leg2-tx', coinAmount: '-5 ETH' },
+          { txId: 'next-leg1-tx', coinAmount: '5 ETH' },
+          { txId: 'next-leg2-tx', coinAmount: '-5 ETH' },
+          { txId: 'unrelated-tx', coinAmount: '3 ETH', date: '2025-10-02T13:54:28.000Z' },
+          { txId: 'same-amount-tx', coinAmount: '5 ETH', date: '2025-10-03T13:54:28.000Z' },
+        ].map((tx) =>
+          Tx.fromJSON({
             error: null,
             date: '2025-10-01T13:54:28.000Z',
             confirmations: 1,
             meta: {},
             token: null,
             dropped: false,
-            coinAmount: '5 ETH',
             coinName: 'ethereum',
             feeCoinName: 'ethereum',
             feeAmount: '0 ETH',
             currencies: { ethereum: assets.ethereum.currency },
-          },
-          {
-            txId: 'leg2-tx',
-            error: null,
-            date: '2025-10-01T13:54:28.000Z',
-            confirmations: 1,
-            meta: {},
-            token: null,
-            dropped: false,
-            coinAmount: '-5 ETH',
-            coinName: 'ethereum',
-            feeCoinName: 'ethereum',
-            feeAmount: '0 ETH',
-            currencies: { ethereum: assets.ethereum.currency },
-          },
-          {
-            txId: 'unrelated-tx',
-            error: null,
-            date: '2025-10-02T13:54:28.000Z',
-            confirmations: 1,
-            meta: {},
-            token: null,
-            dropped: false,
-            coinAmount: '3 ETH',
-            coinName: 'ethereum',
-            feeCoinName: 'ethereum',
-            feeAmount: '0 ETH',
-            currencies: { ethereum: assets.ethereum.currency },
-          },
-        ].map((tx) => Tx.fromJSON(tx)),
+            ...tx,
+          })
+        ),
       },
     })
-    handleEvent('orders', OrderSet.fromArray([CHAINED_ORDER]))
+    handleEvent(
+      'orders',
+      OrderSet.fromArray([
+        CHAINED_ORDER,
+        {
+          ...CHAINED_ORDER,
+          orderId: 'next-chained-orphan-leg',
+          fromTxId: 'next-leg2-tx',
+          toTxId: 'next-leg2-tx',
+          txIds: [{ txType: 'payoutTransaction', txId: 'next-leg2-tx' }],
+        },
+      ])
+    )
 
     const ethSelector = selectors.activityTxs.createAssetSourceBaseActivity({
       assetName: 'ethereum',
@@ -991,8 +981,10 @@ describe('createAssetSourceBaseActivity', () => {
     })
     const ethResult = ethSelector(store.getState())
 
-    expect(ethResult.length).toEqual(1)
-    expect(ethResult[0].id).toEqual('ethereum.unrelated-tx')
+    expect(ethResult.map(({ id }) => id)).toEqual([
+      'ethereum.same-amount-tx',
+      'ethereum.unrelated-tx',
+    ])
   })
 
   test('should not hide an unrelated same-amount receive for a normally-linked chained swap', () => {

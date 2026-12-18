@@ -36,14 +36,13 @@ const defaultPlugins = [
   [require('@babel/plugin-transform-unicode-regex')],
 ]
 
-// For Static Hermes testing (experimental), the hermes-canary transformProfile
-// is used to enable regenerator (and some related lowering passes) because SH
-// requires more Babel lowering than Hermes temporarily.
 const getPreset = (src, options) => {
   const transformProfile = (options && options.unstable_transformProfile) || 'default'
-  const isHermesStable = transformProfile === 'hermes-stable'
-  const isHermesCanary = transformProfile === 'hermes-canary'
-  const isHermes = isHermesStable || isHermesCanary
+  if (transformProfile !== 'hermes-stable') {
+    throw new Error(
+      `Unsupported unstable_transformProfile "${transformProfile}", expected "hermes-stable"`
+    )
+  }
 
   const isNull = src == null
   const hasClass = isNull || src.includes('class')
@@ -82,38 +81,9 @@ const getPreset = (src, options) => {
     extraPlugins.push([require('@babel/plugin-transform-classes')])
   }
 
-  if (!isHermes && (isNull || src.includes('=>'))) {
-    extraPlugins.push([require('@babel/plugin-transform-arrow-functions')])
-  }
-
-  if (isHermes) {
-    extraPlugins.push([require('@babel/plugin-transform-named-capturing-groups-regex')])
-    // Needed for regenerator for hermes-canary
-    if (isHermesCanary) {
-      extraPlugins.push([require('@babel/plugin-transform-optional-catch-binding')])
-    }
-  } else {
-    extraPlugins.push([require('@babel/plugin-transform-computed-properties')])
-    extraPlugins.push([require('@babel/plugin-transform-parameters')])
-    extraPlugins.push([require('@babel/plugin-transform-shorthand-properties')])
-    extraPlugins.push([require('@babel/plugin-transform-optional-catch-binding')])
-    extraPlugins.push([require('@babel/plugin-transform-function-name')])
-    extraPlugins.push([require('@babel/plugin-transform-literals')])
-    extraPlugins.push([require('@babel/plugin-transform-numeric-separator')])
-    extraPlugins.push([require('@babel/plugin-transform-sticky-regex')])
-  }
+  extraPlugins.push([require('@babel/plugin-transform-named-capturing-groups-regex')])
 
   extraPlugins.push([require('@babel/plugin-transform-destructuring'), { useBuiltIns: true }])
-  if (!isHermes && (isNull || hasClass || src.includes('...'))) {
-    extraPlugins.push(
-      [require('@babel/plugin-transform-spread')],
-      [
-        require('@babel/plugin-transform-object-rest-spread'),
-        // Assume no dependence on getters or evaluation order. See https://github.com/babel/babel/pull/11520
-        { loose: true, useBuiltIns: true },
-      ]
-    )
-  }
 
   if (isNull || src.includes('async')) {
     extraPlugins.push([require('@babel/plugin-transform-async-generator-functions')])
@@ -124,39 +94,9 @@ const getPreset = (src, options) => {
     extraPlugins.push([require('@babel/plugin-transform-react-display-name')])
   }
 
-  // Check !isHermesStable because this is needed for regenerator for
-  // hermes-canary
-  if (!isHermesStable && (isNull || src.includes('?.'))) {
-    extraPlugins.push([require('@babel/plugin-transform-optional-chaining'), { loose: true }])
-  }
-
-  // Check !isHermesStable because this is needed for regenerator for
-  // hermes-canary
-  if (!isHermesStable && (isNull || src.includes('??'))) {
-    extraPlugins.push([
-      require('@babel/plugin-transform-nullish-coalescing-operator'),
-      { loose: true },
-    ])
-  }
-
-  if (!isHermes && (isNull || src.includes('??=') || src.includes('||=') || src.includes('&&='))) {
-    extraPlugins.push([
-      require('@babel/plugin-transform-logical-assignment-operators'),
-      { loose: true },
-    ])
-  }
-
   if (options && options.dev && !options.useTransformReactJSXExperimental) {
     extraPlugins.push([require('@babel/plugin-transform-react-jsx-source')])
     extraPlugins.push([require('@babel/plugin-transform-react-jsx-self')])
-  }
-
-  if (isHermesCanary) {
-    const hasForOf = isNull || (src.includes('for') && src.includes('of'))
-    if (hasForOf) {
-      // Needed for regenerator
-      extraPlugins.push([require('@babel/plugin-transform-for-of'), { loose: true }])
-    }
   }
 
   if (!options || options.enableBabelRuntime !== false) {
@@ -167,12 +107,10 @@ const getPreset = (src, options) => {
       require('@babel/plugin-transform-runtime'),
       {
         helpers: true,
-        regenerator: !isHermesStable,
+        regenerator: false,
         ...(isVersion && { version: options.enableBabelRuntime }),
       },
     ])
-  } else if (isHermesCanary) {
-    extraPlugins.push([require('@babel/plugin-transform-regenerator')])
   }
 
   return {

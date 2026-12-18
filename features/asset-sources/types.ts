@@ -52,4 +52,4 @@ export type Port<T> = {
 
 export type WalletAccounts = { [name: string]: WalletAccount }
 
-export type AvailableAssetNamesByWalletAccount = { [name: string]: string[] }
+export type AvailableAssetNamesByWalletAccount = { readonly [name: string]: readonly string[] }

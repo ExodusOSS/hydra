@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.5.2](https://github.com/ExodusMovement/exodus/compare/@exodus/safe-string@1.5.1...@exodus/safe-string@1.5.2) (2026-12-07)
+
+### Bug Fixes
+
+- **pay-client:** report HttpError with a safe name and hint ([#50418](https://github.com/ExodusMovement/exodus/issues/50418)) ([d993158](https://github.com/ExodusMovement/exodus/commit/d99315837769f931173c2c46c9bba48eb3a33785))
+
 ## [1.5.1](https://github.com/ExodusMovement/exodus/compare/@exodus/safe-string@1.5.0...@exodus/safe-string@1.5.1) (2026-10-13)
 
 **Note:** Version bump only for package @exodus/safe-string

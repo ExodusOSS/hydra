@@ -1,6 +1,6 @@
 {
   "name": "@exodus/i18n",
-  "version": "5.3.6",
+  "version": "5.4.0",
   "homepage": "https://github.com/ExodusMovement/exodus/tree/master/libs/libraries/i18n",
   "description": "Tooling, CLI and React components for cross-platform internationalization",
   "license": "MIT",

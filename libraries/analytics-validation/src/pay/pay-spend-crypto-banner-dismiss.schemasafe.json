@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "event": {
+      "const": "PaySpendCryptoBannerDismiss"
+    },
+    "properties": {
+      "allOf": [
+        {
+          "$ref": "common-properties#"
+        }
+      ],
+      "type": "object",
+      "required": ["asset"],
+      "properties": {
+        "asset": {
+          "enum": ["cbBTC", "cbETH", "cbXRP"]
+        },
+        "surface": {
+          "type": "string",
+          "enum": ["wallet_carousel", "asset_detail"]
+        }
+      },
+      "unevaluatedProperties": false
+    }
+  },
+  "unevaluatedProperties": false,
+  "required": ["event", "properties"]
+}

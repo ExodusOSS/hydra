@@ -1,6 +1,7 @@
 jest.doMock('@exodus/atoms/factories/observer', () => ({ __esModule: true, default: jest.fn() }))
 
 const atoms = await import('@exodus/atoms')
+const { default: createStorageMemory } = await import('@exodus/storage-memory')
 const { default: connectedOriginsPluginDefinition } = await import('../index.js')
 
 describe('connectedOriginsPlugin', () => {
@@ -8,7 +9,9 @@ describe('connectedOriginsPlugin', () => {
 
   let port
   let connectedOriginsAtom
+  let enabledWalletAccountsAtom
   let connectedOrigins
+  let logger
   let plugin
   let unregister
   let start
@@ -24,16 +27,25 @@ describe('connectedOriginsPlugin', () => {
     port = { emit: jest.fn() }
     connectedOriginsAtom = atoms.createInMemoryAtom({ defaultValue: data })
 
+    // Unlike in-memory atoms, storage atoms await their observers on set, as wallet accounts do
+    enabledWalletAccountsAtom = atoms.createStorageAtomFactory({ storage: createStorageMemory() })({
+      key: 'enabledWalletAccounts',
+      defaultValue: {},
+    })
+
     connectedOrigins = new (class ModuleMock {
       clear = jest.fn()
       updateConnectedAccounts = jest.fn()
     })()
 
+    logger = { warn: jest.fn() }
+
     plugin = connectedOriginsPluginDefinition.factory({
       port,
       connectedOriginsAtom,
       connectedOrigins,
-      enabledWalletAccountsAtom: atoms.createInMemoryAtom({ defaultValue: {} }),
+      enabledWalletAccountsAtom,
+      logger,
     })
   })
 
@@ -61,6 +73,18 @@ describe('connectedOriginsPlugin', () => {
     plugin.onUnlock()
 
     expect(start).toHaveBeenCalled()
+  })
+
+  it('should not fail wallet account writes when updating connected accounts fails', async () => {
+    const error = new Error('public key not found')
+    connectedOrigins.updateConnectedAccounts.mockRejectedValue(error)
+
+    await plugin.onUnlock()
+
+    await expect(
+      enabledWalletAccountsAtom.set({ exodus_0: { source: 'exodus', index: 0 } })
+    ).resolves.toBeUndefined()
+    expect(logger.warn).toHaveBeenCalledWith(expect.any(String), error)
   })
 
   it('should call clear from module when cleared', () => {

@@ -328,7 +328,7 @@ describe('multi-account helper', () => {
     }
 
     const assetSourceDataSelectors = [
-      { name: 'fooBar', selector: (asset: FooBarAsset) => asset.foo.bar },
+      { name: 'fooBar', selector: (asset: FooBarAsset | null | undefined) => asset?.foo.bar },
     ]
 
     helper = createReduxModuleHelper<FooBarAsset>({

@@ -144,6 +144,51 @@ describe('eventReducers', () => {
     })
   })
 
+  test('changes keep untouched asset references and update changed fields', () => {
+    emitBalances({
+      changes: {},
+      balances: {
+        exodus_0: {
+          bitcoin: { balance: bitcoin.currency.defaultUnit(10) },
+          ethereum: {
+            balance: ethereum.currency.defaultUnit(1),
+            spendableBalance: ethereum.currency.defaultUnit(1),
+          },
+        },
+      },
+    })
+    const before = store.getState().balances.exodus_0.data
+
+    emitBalances({
+      changes: {
+        exodus_0: {
+          ethereum: {
+            balance: {
+              from: ethereum.currency.defaultUnit(1),
+              to: ethereum.currency.defaultUnit(5),
+            },
+          },
+        },
+      },
+      balances: {
+        exodus_0: {
+          bitcoin: { balance: bitcoin.currency.defaultUnit(10) },
+          ethereum: {
+            balance: ethereum.currency.defaultUnit(5),
+            spendableBalance: ethereum.currency.defaultUnit(1),
+          },
+        },
+      },
+    })
+
+    const after = store.getState().balances.exodus_0.data
+    expect(after.bitcoin).toBe(before.bitcoin)
+    expect(after.ethereum).toEqual({
+      balance: ethereum.currency.defaultUnit(5),
+      spendableBalance: ethereum.currency.defaultUnit(1),
+    })
+  })
+
   test('ignore changes if state empty', () => {
     expect(store.getState().balances).toEqual(initialState)
 

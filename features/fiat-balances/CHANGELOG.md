@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [13.8.1](https://github.com/ExodusMovement/exodus/compare/@exodus/fiat-balances@13.8.0...@exodus/fiat-balances@13.8.1) (2026-11-23)
+
+### Bug Fixes
+
+- **fiat-balances:** serialize balance and rate updates ([#49747](https://github.com/ExodusMovement/exodus/issues/49747)) ([432febd](https://github.com/ExodusMovement/exodus/commit/432febd85cc34551734e54b3968e024770bc3719))
+
 ## [13.8.0](https://github.com/ExodusMovement/exodus/compare/@exodus/fiat-balances@13.7.5...@exodus/fiat-balances@13.8.0) (2026-11-08)
 
 ### Features

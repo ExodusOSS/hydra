@@ -400,6 +400,29 @@ describe('feature-flags', () => {
     }
   )
 
+  it.each([true, false])(
+    'clear restores the local default only after the first remote read (persisted: %s)',
+    async (persisted) => {
+      const dogeMode = {
+        persisted,
+        localDefaults: { available: true, enabled: true },
+        remoteConfig: { path: 'a.b.c', supportedOverrides: { enabled: true } },
+      }
+      const { featureFlags, dogeModeFeatureFlagAtom } = setup({ features: { dogeMode } })
+      await featureFlags.load()
+      await featureFlags.clear()
+      expect(await featureFlags.isEnabled('dogeMode')).toBe(false)
+
+      await dogeModeFeatureFlagAtom.set(null)
+      await new Promise(setImmediate)
+      expect(await featureFlags.isEnabled('dogeMode')).toBe(true)
+
+      await featureFlags.clear()
+      expect(await featureFlags.isEnabled('dogeMode')).toBe(true)
+      featureFlags.stop()
+    }
+  )
+
   it('should persist flags when passed', async () => {
     const dogeMode = {
       persisted: true,
@@ -473,7 +496,7 @@ describe('feature-flags', () => {
       expect((await featureFlagsAtom.get()).dogeMode).toEqual(expected)
     })
 
-    it('keeps the local default until the telemetryId is known', async () => {
+    it('keeps a remotely enabled flag off until the telemetryId is known', async () => {
       const analyticsUserIdAtom = createInMemoryAtom()
       const { featureFlags, featureFlagsAtom, dogeModeFeatureFlagAtom } = setup({
         features: {
@@ -486,7 +509,7 @@ describe('feature-flags', () => {
       await new Promise(setImmediate)
       await dogeModeFeatureFlagAtom.set({ enabled: true, rollout: 29 })
       await new Promise(setImmediate)
-      expect((await featureFlagsAtom.get()).dogeMode).toEqual({ isOn: true })
+      expect((await featureFlagsAtom.get()).dogeMode).toEqual({ isOn: false })
 
       await analyticsUserIdAtom.set(userId)
       await new Promise(setImmediate)

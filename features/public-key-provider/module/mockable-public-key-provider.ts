@@ -20,7 +20,11 @@ type RawXPubMock = {
 }
 
 export type MockablePublicKeyProviderDependencies = PublicKeyProviderDependencies & {
-  config: { xpubs?: RawXPubMock }
+  config: {
+    xpubs?: RawXPubMock
+    /** Read mocked xpubs for software wallet accounts. Defaults to `buildMetadata.dev`. */
+    useMockedXpubs?: boolean
+  }
   assetsAtom: Atom<{ value: Record<string, Asset> }>
 }
 
@@ -54,6 +58,7 @@ export class MockablePublicKeyProvider extends PublicKeyProvider {
   readonly #publicKeyStore: IPublicKeyStore
   readonly #assetsAtom: Atom<{ value: Record<string, Asset> }>
   readonly #logger: Logger
+  readonly #useMockedXpubs?: boolean
   readonly #walletAccountsAtom: Atom<{
     [name: string]: WalletAccount
   }>
@@ -76,8 +81,14 @@ export class MockablePublicKeyProvider extends PublicKeyProvider {
     this.#publicKeyStore = publicKeyStore
     this.#walletAccountsAtom = walletAccountsAtom
     this.#logger = logger
+    this.#useMockedXpubs = config.useMockedXpubs
 
     this.onReady = this.#ingestMocks(config.xpubs)
+  }
+
+  protected override async canUseStoredKeys(walletAccount: WalletAccount): Promise<boolean> {
+    if (this.#useMockedXpubs === undefined) return super.canUseStoredKeys(walletAccount)
+    return walletAccount.isHardware || this.#useMockedXpubs
   }
 
   #processAssetSource = async (

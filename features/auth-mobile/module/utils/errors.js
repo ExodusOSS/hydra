@@ -1,6 +1,10 @@
 import { safeString } from '@exodus/safe-string'
 
 const IOS_AUTH_FAILURE_MESSAGES = new Map([
+  [
+    'passcode-trigger-unavailable',
+    safeString`iOS device authentication failed: passcode trigger unavailable`,
+  ],
   ['-25293', safeString`iOS device authentication failed: authentication rejected (-25293)`],
   ['-25308', safeString`iOS device authentication failed: interaction not allowed (-25308)`],
   ['-25291', safeString`iOS device authentication failed: Keychain unavailable (-25291)`],
@@ -37,5 +41,12 @@ export class DeviceAuthenticationUnavailableError extends Error {
   constructor(message = 'Device passcode or biometrics should be enabled.') {
     super(message)
     this.name = 'DeviceAuthenticationUnavailable'
+  }
+}
+
+export class PinUnverifiableError extends Error {
+  constructor({ cause } = {}) {
+    super('Passcode cannot be verified', { cause })
+    this.name = 'PinUnverifiable'
   }
 }

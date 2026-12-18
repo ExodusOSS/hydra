@@ -72,6 +72,30 @@ test('conversionByRate should accept different unit rates', function () {
   assert.strictEqual(actual4.toString(), expected4.toString())
 })
 
+test('conversionByRate returns zero in the requested units for a zero amount or rate', () => {
+  const opts = { unit1: 'satoshis', unit2: 'finney' }
+  for (const [rate, amount] of [
+    [2.5, 0],
+    [0, 7],
+  ] as const) {
+    const convert = conversionByRate(bitcoin, ethereum, rate, opts)
+    const toEthereum = convert(bitcoin.BTC(amount))
+    const toBitcoin = convert(ethereum.ETH(amount))
+
+    assert.strictEqual(toEthereum.unit, ethereum.finney)
+    assert.strictEqual(toBitcoin.unit, bitcoin.satoshis)
+    assert.ok(toEthereum.isZero)
+    assert.ok(toBitcoin.isZero)
+  }
+})
+
+test('conversionByRate validates an invalid rate when the input amount is zero', () => {
+  const convert = conversionByRate(bitcoin, ethereum, 'invalid')
+
+  assert.throws(() => convert(bitcoin.BTC(0)), /Not allowed symbol/u)
+  assert.throws(() => convert(ethereum.ETH(0)), /Not allowed symbol/u)
+})
+
 test('conversionByRate matches rate fixtures', function () {
   rates.forEach(({ id, from, to, rate, conversionByRate: expected }) => {
     const currency1 = currencies[from as keyof typeof currencies] // allow: fixture key narrows at runtime; alt would require typing JSON `from`/`to` as a union of currency keys, duplicating fixture content in types

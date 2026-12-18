@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.0.2](https://github.com/ExodusMovement/exodus/compare/@exodus/application@4.0.1...@exodus/application@4.0.2) (2026-11-18)
+
+### Bug Fixes
+
+- keep local seed backups safe when one entry is unreadable ([#49056](https://github.com/ExodusMovement/exodus/issues/49056)) ([3823df7](https://github.com/ExodusMovement/exodus/commit/3823df75f6900814dc8613c18e18e1dadbed01be))
+
 ## [4.0.1](https://github.com/ExodusMovement/exodus/compare/@exodus/application@4.0.0...@exodus/application@4.0.1) (2026-10-09)
 
 **Note:** Version bump only for package @exodus/application

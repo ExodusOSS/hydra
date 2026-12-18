@@ -1,6 +1,6 @@
 {
   "name": "@exodus/fees",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "description": "Fees module",
   "type": "module",
   "author": "Exodus Movement, Inc.",
@@ -29,7 +29,7 @@
     "url": "git+https://github.com/ExodusMovement/exodus.git"
   },
   "dependencies": {
-    "@exodus/currency": "^6.0.0",
+    "@exodus/currency": "workspace:^",
     "minimalistic-assert": "^1.0.1"
   },
   "devDependencies": {

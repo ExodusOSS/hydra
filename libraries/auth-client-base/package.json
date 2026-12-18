@@ -1,7 +1,7 @@
 {
   "name": "@exodus/auth-client-base",
   "type": "module",
-  "version": "2.2.0",
+  "version": "2.2.2",
   "main": "index.js",
   "description": "Signature based authentication client, as used in the PrimeTrust and Shares projects",
   "license": "MIT",
@@ -14,8 +14,9 @@
     "client.js"
   ],
   "dependencies": {
-    "@exodus/basic-utils": "^5.0.0",
-    "@exodus/typeforce": "^1.18.0",
+    "@exodus/basic-utils": "workspace:^",
+    "@exodus/bytes": "^1.16.0",
+    "@exodus/typeforce": "workspace:^",
     "lodash": "^4.17.11"
   },
   "homepage": "https://github.com/ExodusMovement/exodus/tree/master/libs/libraries/auth-client-base",

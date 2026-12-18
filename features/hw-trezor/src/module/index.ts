@@ -1,15 +1,17 @@
-import { TrezorDiscovery } from './discovery'
+import { TrezorDiscovery } from './discovery.js'
 import type { Logger } from '@exodus/logger'
 import type { Atom } from '@exodus/atoms'
-import type { HwTrezorConfig } from '../index'
+import type { PlatformInfoAdapter } from '@exodus/platform-info'
+import type { HwTrezorConfig } from '../index.js'
+import type { Asset, ThpCredentialsAtom } from './types.js'
 
 export type Dependencies = {
-  platformInfo: any
+  platformInfo: PlatformInfoAdapter
   hardwareWalletPairingPromptAtom: Atom<boolean>
-  hardwareWalletThpCredentialsAtom: Atom<any>
+  hardwareWalletThpCredentialsAtom: ThpCredentialsAtom
   logger: Logger
   config: HwTrezorConfig
-  assetsModule: any
+  assetsAtom: Atom<{ value: Record<string, Asset> }>
 }
 
 const createTrezorDiscovery = (deps: Dependencies) =>
@@ -19,7 +21,7 @@ const createTrezorDiscovery = (deps: Dependencies) =>
     deps.hardwareWalletThpCredentialsAtom,
     deps.logger,
     deps.config,
-    deps.assetsModule
+    deps.assetsAtom
   )
 
 export default {
@@ -32,7 +34,7 @@ export default {
     'hardwareWalletThpCredentialsAtom',
     'logger',
     'config',
-    'assetsModule',
+    'assetsAtom',
   ],
   public: true,
 } as const

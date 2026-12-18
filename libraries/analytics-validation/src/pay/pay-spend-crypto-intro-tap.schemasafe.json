@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "event": {
+      "const": "PaySpendCryptoIntroTap"
+    },
+    "properties": {
+      "allOf": [
+        {
+          "$ref": "common-properties#"
+        }
+      ],
+      "type": "object",
+      "required": ["asset"],
+      "properties": {
+        "asset": {
+          "enum": ["cbBTC", "cbETH", "cbXRP"]
+        },
+        "entry_point": {
+          "type": ["string", "null"],
+          "enum": ["wallet_banner", "asset_detail_banner", null]
+        },
+        "card_status": {
+          "type": "string",
+          "enum": ["no_account", "not_activated", "activated"]
+        },
+        "destination": {
+          "type": "string",
+          "enum": ["create_account", "card_activation", "amount"]
+        }
+      },
+      "unevaluatedProperties": false
+    }
+  },
+  "unevaluatedProperties": false,
+  "required": ["event", "properties"]
+}

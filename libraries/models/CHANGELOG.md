@@ -3,6 +3,30 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [13.3.7](https://github.com/ExodusMovement/exodus/compare/@exodus/models@13.3.6...@exodus/models@13.3.7) (2026-12-09)
+
+### Bug Fixes
+
+- **models:** remove duplicate-order log from OrderSet.addBulk ([#50765](https://github.com/ExodusMovement/exodus/issues/50765)) ([f0915eb](https://github.com/ExodusMovement/exodus/commit/f0915eb62fd3c4e3b5dee50f771ab620a4db6871))
+
+## [13.3.6](https://github.com/ExodusMovement/exodus/compare/@exodus/models@13.3.5...@exodus/models@13.3.6) (2026-12-07)
+
+### Performance Improvements
+
+- **models:** compare Tx fields directly in Tx.equals ([#50743](https://github.com/ExodusMovement/exodus/issues/50743)) ([0f3c8ba](https://github.com/ExodusMovement/exodus/commit/0f3c8bad1e03ca4dcba309ed08e6819a42b3ee73))
+
+## [13.3.5](https://github.com/ExodusMovement/exodus/compare/@exodus/models@13.3.4...@exodus/models@13.3.5) (2026-12-07)
+
+### Bug Fixes
+
+- **models:** avoid mutating UtxoCollection entries in place ([#50741](https://github.com/ExodusMovement/exodus/issues/50741)) ([3a5a99e](https://github.com/ExodusMovement/exodus/commit/3a5a99e56dfe8bdb30a0ac4e91ca28c5fa333009))
+
+## [13.3.4](https://github.com/ExodusMovement/exodus/compare/@exodus/models@13.3.3...@exodus/models@13.3.4) (2026-11-16)
+
+### Bug Fixes
+
+- **models:** map expired xopay orders to failed ([#49089](https://github.com/ExodusMovement/exodus/issues/49089)) ([0539c9e](https://github.com/ExodusMovement/exodus/commit/0539c9e454840ac26ca8c6512d2b1e381f5f3953))
+
 ## [13.3.3](https://github.com/ExodusMovement/exodus/compare/@exodus/models@13.3.2...@exodus/models@13.3.3) (2026-10-22)
 
 ### Performance Improvements

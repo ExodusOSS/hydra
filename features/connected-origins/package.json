@@ -1,6 +1,6 @@
 {
   "name": "@exodus/connected-origins",
-  "version": "4.3.0",
+  "version": "4.3.2",
   "license": "MIT",
   "author": "Exodus Movement, Inc.",
   "description": "The connected origins module maintains a list of the third-party websites that the user has authorized to interact with Exodus. It stores the authorization status and connection status, along with  metadata such as the name and icon of the website.",
@@ -25,8 +25,8 @@
     "CHANGELOG.md"
   ],
   "dependencies": {
-    "@exodus/atoms": "^10.0.0",
-    "@exodus/basic-utils": "^5.0.0",
+    "@exodus/atoms": "workspace:^",
+    "@exodus/basic-utils": "workspace:^",
     "lodash": "^4.17.21"
   },
   "scripts": {
@@ -37,7 +37,7 @@
   "devDependencies": {
     "@exodus/address-provider": "workspace:^",
     "@exodus/bip39": "workspace:^",
-    "@exodus/ethereum-plugin": "^2.7.3",
+    "@exodus/ethereum-plugin": "^3.1.1",
     "@exodus/key-utils": "workspace:^",
     "@exodus/keychain": "workspace:^",
     "@exodus/models": "workspace:^",

@@ -3,6 +3,7 @@ import selectorDefinitions from './selectors.js'
 const initialState = {
   loading: true,
   hasPin: false,
+  pinUnverifiable: false,
   hasBioAuth: false,
   hasDeviceAuth: false,
   deviceAuthEnabled: false,

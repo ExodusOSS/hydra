@@ -1,3 +1,5 @@
+import { parse } from '@exodus/pofile'
+
 import mergeLocale from '../../extract/merge.js'
 
 describe('merge', () => {
@@ -133,5 +135,31 @@ describe('merge', () => {
         uniqueId: 'Book {}',
       },
     ])
+  })
+
+  test('keeps the existing header and still adds and removes entries', () => {
+    const header = ['msgid ""', 'msgstr ""', '"Language: es\\n"'].join('\n')
+    const current = [
+      header,
+      '#: fixtures/everything.js:7\nmsgid "Chamber of Secrets"\nmsgstr "La Camara de los Secretos"',
+      '#: fixtures/everything.js:8\nmsgid "Prisoner of Azkaban"\nmsgstr "El Prisionero de Azkaban"',
+    ].join('\n\n')
+
+    const fileManager = { read: jest.fn(() => parse(current)), write: jest.fn() }
+
+    const entries = [
+      { id: 'Chamber of Secrets', reference: 'fixtures/everything.js:7' },
+      { id: "Philosopher's Stone", reference: 'fixtures/everything.js:6' },
+    ]
+
+    mergeLocale(entries, { file: 'es' }, fileManager)
+
+    expect(fileManager.write.mock.calls[0][1].toString()).toBe(
+      [
+        header,
+        '#: fixtures/everything.js:7\nmsgid "Chamber of Secrets"\nmsgstr "La Camara de los Secretos"',
+        '#: fixtures/everything.js:6\nmsgid "Philosopher\'s Stone"\nmsgstr ""',
+      ].join('\n\n')
+    )
   })
 })

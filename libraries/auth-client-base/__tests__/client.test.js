@@ -176,3 +176,36 @@ describe('Client', () => {
 it('does not authenticate without keypair', () => {
   expect(() => createClient({ fetch, config: { ...config, keyPair: undefined } })).not.toThrow()
 })
+
+describe('authentication', () => {
+  beforeEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  test.each([
+    ['Buffer', Buffer.from('ab01', 'hex'), Buffer.from('cd02', 'hex')],
+    ['Uint8Array', new Uint8Array([0xab, 0x01]), new Uint8Array([0xcd, 0x02])],
+    ['hex string', 'ab01', Buffer.from('cd02', 'hex')],
+  ])(
+    'sends a %s public key as hex and the signature as base64',
+    async (_, publicKey, signature) => {
+      const bodies = []
+      const fetch = async (url, { body }) => {
+        bodies.push(JSON.parse(body))
+        return { ok: true, json: async () => ({ challenge: 'Y2hhbGxlbmdl', token: 'token' }) }
+      }
+
+      const client = createClient({
+        fetch,
+        config: { ...config, keyPair: { publicKey, sign: async () => signature } },
+      })
+      await client._authPromise
+
+      expect(bodies).toEqual([
+        { publicKey: 'ab01' },
+        { publicKey: 'ab01', signedChallenge: 'zQI=' },
+      ])
+      expect(client.token).toBe('token')
+    }
+  )
+})

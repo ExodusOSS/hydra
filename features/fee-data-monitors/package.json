@@ -1,6 +1,6 @@
 {
   "name": "@exodus/fee-data-monitors",
-  "version": "5.0.6",
+  "version": "5.0.7",
   "description": "Fee monitor scheduler",
   "author": "Exodus Movement, Inc.",
   "homepage": "https://github.com/ExodusMovement/exodus/tree/master/libs/features/fee-data-monitors",

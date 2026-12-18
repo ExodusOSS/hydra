@@ -1,2 +1,2 @@
-export { hardwareWalletThpCredentialsAtomDefinition } from './hardwareWalletThpCredentialsAtom'
-export { hardwareWalletPairingPromptAtomDefinition } from './hardwareWalletPairingPromptAtom'
+export { hardwareWalletThpCredentialsAtomDefinition } from './hardwareWalletThpCredentialsAtom.js'
+export { hardwareWalletPairingPromptAtomDefinition } from './hardwareWalletPairingPromptAtom.js'

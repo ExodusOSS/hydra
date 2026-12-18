@@ -10,6 +10,7 @@ class ConnectedOrigins {
   #enabledWalletAccountsAtom
   #activeWalletAccountAtom
   #addressProvider
+  #logger
 
   constructor({
     activeWalletAccountAtom,
@@ -17,12 +18,14 @@ class ConnectedOrigins {
     connectedAccountsAtom,
     enabledWalletAccountsAtom,
     addressProvider,
+    logger,
   }) {
     this.#activeWalletAccountAtom = activeWalletAccountAtom
     this.#connectedOriginsAtom = connectedOriginsAtom
     this.#connectedAccountsAtom = connectedAccountsAtom
     this.#enabledWalletAccountsAtom = enabledWalletAccountsAtom
     this.#addressProvider = addressProvider
+    this.#logger = logger
   }
 
   #getData = async () => {
@@ -130,13 +133,31 @@ class ConnectedOrigins {
           return [assetName, existingAddress]
         }
 
-        const address = await this.#addressProvider.getDefaultAddress({ assetName, walletAccount })
-        return [assetName, address.toString()]
+        try {
+          const address = await this.#addressProvider.getDefaultAddress({
+            assetName,
+            walletAccount,
+          })
+          return [assetName, address.toString()]
+        } catch (error) {
+          // Expected e.g. for a hardware account before its public keys are stored.
+          // Skip the pair; updateConnectedAccounts retries missing addresses.
+          this.#logger.debug(
+            `skipping ${assetName} address for wallet account ${walletAccount}`,
+            error
+          )
+          return null
+        }
       })
     )
 
-    return Object.fromEntries(entries)
+    return Object.fromEntries(entries.filter(Boolean))
   }
+
+  #hasAllAddresses = (connectedAccounts, assetNames) =>
+    Object.values(connectedAccounts).every(({ addresses }) =>
+      assetNames.every((assetName) => addresses[assetName])
+    )
 
   add = async ({
     connectedAssetName,
@@ -300,15 +321,14 @@ class ConnectedOrigins {
   updateConnectedAccounts = async () => {
     const walletAccounts = await this.#enabledWalletAccountsAtom.get()
     const connectedAccounts = await this.#connectedAccountsAtom.get()
-
-    const difference = xor(Object.keys(walletAccounts), Object.keys(connectedAccounts))
-    if (difference.length === 0) {
-      // up-to-date
-      return
-    }
-
     const connectedOrigins = await this.#connectedOriginsAtom.get()
     const assetNames = this.#getConnectedAssets(connectedOrigins)
+
+    const isUpToDate =
+      xor(Object.keys(walletAccounts), Object.keys(connectedAccounts)).length === 0 &&
+      this.#hasAllAddresses(connectedAccounts, assetNames)
+    if (isUpToDate) return
+
     const updatedAccounts = await this.#getAccounts(assetNames)
 
     await this.#connectedAccountsAtom.set(updatedAccounts)
@@ -327,6 +347,7 @@ const connectedOriginsDefinition = {
     'enabledWalletAccountsAtom',
     'addressProvider',
     'activeWalletAccountAtom',
+    'logger',
   ],
   public: true,
 }

@@ -1,8 +1,1 @@
-import { compute } from '@exodus/atoms'
-
-const createAssetsWithBalanceCountAtom = ({ assetNamesWithBalanceAtom }) => {
-  const selector = (assetNamesWithBalance) => assetNamesWithBalance.size
-  return compute({ atom: assetNamesWithBalanceAtom, selector })
-}
-
-export default createAssetsWithBalanceCountAtom
+export { default } from '../lib/atoms/assets-with-balance-count.js'

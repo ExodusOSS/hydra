@@ -1,6 +1,6 @@
 {
   "name": "@exodus/public-key-provider",
-  "version": "4.3.2",
+  "version": "4.4.0",
   "description": "Handles unified access to public keys from software and different hardware wallets",
   "author": "Exodus Movement, Inc.",
   "type": "module",

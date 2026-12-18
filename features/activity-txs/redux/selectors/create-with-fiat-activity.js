@@ -89,13 +89,21 @@ const selectorFactory =
 
             if (fiatOrdersByTx.length > 0) {
               hasChanges = true
+              const hasMultipleOrders = fiatOrdersByTx.length > 1
 
               for (const fiatOrder of fiatOrdersByTx) {
+                const { cryptoAsset, cryptoAmount } = fiatOrder
+                const hasOwnAmount =
+                  hasMultipleOrders &&
+                  cryptoAsset === activityItem.assetName &&
+                  typeof cryptoAmount?.abs === 'function'
+
                 resultActivity.push({
                   ...activityItem,
                   fiatOrder,
                   id: `${activityItem.id}.${fiatOrder.orderId}`,
                   type: TX_TYPES.FIAT,
+                  ...(hasOwnAmount && { displayAmount: cryptoAmount.abs() }),
                 })
               }
 

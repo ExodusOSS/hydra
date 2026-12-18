@@ -30,29 +30,31 @@ export default function conversionByRate(
   const u2 = ut2.units[unit2]
   if (!u1) throw new Error(`unit1 (${unit1}) is not from ut1`)
   if (!u2) throw new Error(`unit2 (${unit2}) is not from ut2`)
+  const isFiniteRate = Number.isFinite(rate)
 
   return function converter(someNumberUnit: NumberUnit): NumberUnit {
     const ut = someNumberUnit.unitType
 
     if (ut.equals(ut1)) {
-      // means we have 1, want 2
-      const newUnit = ut2.baseUnit(someNumberUnit._number).mul(u2.multiplier).mul(rate)
-      newUnit._number = newUnit._number.div(u1.multiplier)
-      return newUnit.to(unit2)
+      if (rate === 0 || (isFiniteRate && someNumberUnit.isZero)) return u2(0)
+
+      const scaled = ut2.baseUnit(someNumberUnit._number.mul(u2.multiplier)).mul(rate)
+      return u2(scaled._number.div(u1.multiplier))
     }
 
     if (ut.equals(ut2)) {
-      // means we have 2, want 1
-      let newUnit = ut1.baseUnit(someNumberUnit._number).mul(u1.multiplier)
+      if (rate === 0 || (isFiniteRate && someNumberUnit.isZero)) return u1(0)
+
+      const scaled = ut1.baseUnit(someNumberUnit._number.mul(u1.multiplier))
+      let exchanged
       try {
-        newUnit = newUnit.div(rate) // no throwing on division by 0, that would crash
+        exchanged = scaled.div(rate)
       } catch (err) {
-        if (String((err as Error).message) !== 'Invalid division by 0') throw err // unknown error, we should rethrow
-        newUnit = ut1.baseUnit(0)
+        if (String((err as Error).message) !== 'Invalid division by 0') throw err
+        return u1(0)
       }
 
-      newUnit._number = newUnit._number.div(u2.multiplier)
-      return newUnit.to(unit1)
+      return u1(exchanged._number.div(u2.multiplier))
     }
 
     throw new Error('Conversion error')

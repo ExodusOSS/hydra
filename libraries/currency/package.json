@@ -1,6 +1,6 @@
 {
   "name": "@exodus/currency",
-  "version": "6.4.2",
+  "version": "6.4.4",
   "description": "Currency support.",
   "type": "module",
   "main": "lib/index.js",

@@ -1,10 +1,7 @@
-import { memoize } from '@exodus/basic-utils'
 import { createSelector } from 'reselect'
 import assert from 'minimalistic-assert'
-// eslint-disable-next-line no-restricted-imports -- TODO: Fix this the next time the file is edited.
-import lodash from 'lodash'
 
-const { uniqBy } = lodash
+const MAX_CACHE_SIZE = 24
 
 const selectorFactory =
   () =>
@@ -14,48 +11,59 @@ const selectorFactory =
       'please provide createAssetSourceActivitySelector selector factory'
     )
 
-    return memoize(
-      ({ assetNames, walletAccounts, ...rest }) => {
-        const selectors = []
-        for (const assetName of assetNames) {
-          for (const walletAccount of walletAccounts) {
-            selectors.push(
-              createAssetSourceActivitySelector({
-                assetName,
-                walletAccount,
-                ...rest,
-              })
-            )
+    const cache = new Map()
+
+    return ({ assetNames, walletAccounts, ...rest }) => {
+      const key = `${assetNames.join(',')}_${walletAccounts.join(',')}_${JSON.stringify(rest)}`
+      if (cache.has(key)) {
+        const cached = cache.get(key)
+        cache.delete(key)
+        cache.set(key, cached)
+        return cached
+      }
+
+      const selectors = []
+      for (const assetName of assetNames) {
+        for (const walletAccount of walletAccounts) {
+          selectors.push(
+            createAssetSourceActivitySelector({
+              assetName,
+              walletAccount,
+              ...rest,
+            })
+          )
+        }
+      }
+
+      const selector = createSelector(...selectors, (...activities) => {
+        const ordersIncluded = new Set()
+        const idsIncluded = new Set()
+        const result = []
+        for (const item of activities.flat()) {
+          const orderId = dedupExchange ? item.order?.orderId : undefined
+          if (orderId) {
+            if (ordersIncluded.has(orderId)) continue
+            ordersIncluded.add(orderId)
           }
+
+          if (idsIncluded.has(item.id)) continue
+          idsIncluded.add(item.id)
+          const time = item.date.getTime()
+          result.push({ item, time: Number.isNaN(time) ? -Infinity : time })
         }
 
-        return createSelector(...selectors, (...activities) => {
-          const ordersIncluded = new Set()
-          let result = activities.flat()
-          if (dedupExchange) {
-            result = result.filter((activityItem) => {
-              const { order } = activityItem
-              const orderId = order?.orderId
-              if (orderId) {
-                if (!ordersIncluded.has(orderId)) {
-                  ordersIncluded.add(orderId)
-                  return true
-                }
+        return result
+          .sort((a, b) => (b.time === a.time ? 0 : b.time > a.time ? 1 : -1))
+          .map(({ item }) => item)
+      })
 
-                return false
-              }
+      cache.set(key, selector)
+      if (cache.size > MAX_CACHE_SIZE) {
+        cache.delete(cache.keys().next().value)
+      }
 
-              return true
-            })
-          }
-
-          result = uniqBy(result, 'id')
-          return result.sort((a, b) => (b.date === a.date ? 0 : b.date > a.date ? 1 : -1))
-        })
-      },
-      ({ assetNames, walletAccounts, ...rest }) =>
-        `${assetNames.join(',')}_${walletAccounts.join(',')}_${JSON.stringify(rest)}`
-    )
+      return selector
+    }
   }
 
 const createMultiActivitySelectorDefinition = {

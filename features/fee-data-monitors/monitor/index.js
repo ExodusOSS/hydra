@@ -73,6 +73,24 @@ class FeeMonitors {
 
   #publishFees = () => this.#feeDataAtom.set({ ...this.#fees })
 
+  #publishTimer = null
+
+  // Monitors starting together report fees in the same tick, and each write carries the whole map, so one write serves them all.
+  #publishMonitorFees = () => {
+    this.#publishTimer ??= setTimeout(this.#flushMonitorFees, 0)
+  }
+
+  #flushMonitorFees = async () => {
+    clearTimeout(this.#publishTimer)
+    this.#publishTimer = null
+    try {
+      await this.#publishFees()
+    } catch (error) {
+      // No caller waits for this write, so its failure is reported here.
+      this.#logger.error(`Cannot publish fee data. ${error?.message ?? error}`, error)
+    }
+  }
+
   #updateRemoteFeeData = makeConcurrent(async (data) => {
     await this.#started.promise
 
@@ -101,8 +119,9 @@ class FeeMonitors {
     if (changed) void this.#publishFees()
   })
 
+  // Resolves once getFeeData has the fee; the atom write isn't awaited, since timers can pause (Android in the background) and callers would pile up.
   updateFee = async ({ assetName, feeData }) => {
-    if (this.#applyFee(assetName, feeData)) await this.#publishFees()
+    if (this.#applyFee(assetName, feeData)) this.#publishMonitorFees()
   }
 
   getFeeData = async ({ assetName }) => {
@@ -190,6 +209,8 @@ class FeeMonitors {
     this.#unobserveRemoteConfig?.()
     this.#unobserveBaseAssetNames?.()
     ;[...this.#monitors.keys()].forEach(this.#stopOne)
+    // Written now rather than by the timer, so the port observer still sees it before the plugin unregisters.
+    if (this.#publishTimer) void this.#flushMonitorFees()
   }
 }
 

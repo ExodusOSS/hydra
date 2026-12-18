@@ -1,7 +1,7 @@
 {
   "name": "@exodus/feature-flags",
   "type": "module",
-  "version": "6.5.0",
+  "version": "6.6.0",
   "description": "Module for monitoring/controlling the currently available features based on remoteConfig, device geolocation, etc",
   "author": "Exodus Movement, Inc.",
   "repository": {
@@ -24,6 +24,7 @@
     "module",
     "plugin",
     "redux",
+    "report",
     "shared",
     "index.d.ts",
     "CHANGELOG.md",
@@ -44,6 +45,7 @@
     "@exodus/feature-control": "workspace:^",
     "@exodus/remote-config-atoms": "workspace:^",
     "@exodus/typeforce": "workspace:^",
+    "@exodus/zod": "^3.24.4",
     "minimalistic-assert": "^1.0.1",
     "reselect": "^3.0.1",
     "semver": ">5 <7"

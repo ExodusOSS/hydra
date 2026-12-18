@@ -18,6 +18,7 @@ const createAuthReport = ({ authAtom }) => ({
     return {
       biometry: auth.biometry,
       hasPin: auth.hasPin,
+      pinUnverifiable: auth.pinUnverifiable ?? false,
       hasBioAuth: auth.hasBioAuth,
       hasDeviceAuth: auth.hasDeviceAuth,
       deviceAuthStatus,
@@ -28,6 +29,7 @@ const createAuthReport = ({ authAtom }) => ({
       .object({
         biometry: z.string().nullish(),
         hasPin: z.boolean().nullish(),
+        pinUnverifiable: z.boolean().nullish(),
         hasBioAuth: z.boolean().nullish(),
         hasDeviceAuth: z.boolean().nullish(),
         deviceAuthStatus: z.enum(['disabled', 'available', 'unavailable']),

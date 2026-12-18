@@ -6,7 +6,8 @@ import { isSetter } from './utils/guards.js'
 const isReadonlySetOrMap = (value: unknown): boolean =>
   ['[object ReadonlySet]', '[object ReadonlyMap]'].includes(Object.prototype.toString.call(value))
 
-const freeze = (value: object) => (isReadonlySetOrMap(value) ? value : proxyFreeze(value))
+export const freezeValue = <T>(value: T): T =>
+  value && typeof value === 'object' && !isReadonlySetOrMap(value) ? proxyFreeze(value) : value
 
 const withChangeDetection = <T>(listener: Listener<T>) => {
   let currentValue: T
@@ -29,17 +30,16 @@ type Params<T> = {
   set: (value: T) => Promise<void>
 } & Omit<Atom<T>, 'set' | 'reset'>
 
-const enforceObservableRules = <T>({
-  defaultValue,
-  makeGetNonConcurrent = false,
-  getInitialized = () => true,
-  ...atom
-}: Params<T>): Atom<T> => {
+// The storage factory already prepares its snapshots. Other sources freeze each delivered value.
+export const createObservable = <T>(
+  { defaultValue, makeGetNonConcurrent = false, getInitialized = () => true, ...atom }: Params<T>,
+  prepareValue: (value: T) => T = (value) => value
+): Atom<T> => {
   // ensure observers get called in series
   const enqueue = makeConcurrent((fn: () => void) => fn(), { concurrency: 1 })
 
-  const postProcessValue = (value = defaultValue) =>
-    value && typeof value === 'object' ? freeze(value) : value
+  const postProcessValue = (value: T) =>
+    prepareValue(value === undefined && defaultValue !== undefined ? defaultValue : value)
 
   const nonConcurrentGet: Atom<T>['get'] = makeGetNonConcurrent
     ? makeConcurrent(atom.get)
@@ -96,7 +96,7 @@ const enforceObservableRules = <T>({
   const set = makeConcurrent(async (value: T | ((value: T) => T)) => {
     // support a function a la React's setState(oldState => newState)
     if (isSetter(value)) {
-      const current = getInitialized() ? await get() : defaultValue
+      const current = getInitialized() ? await get() : (defaultValue as T)
       value = await value(current)
 
       if (current === value) return
@@ -112,5 +112,8 @@ const enforceObservableRules = <T>({
     observe,
   }
 }
+
+const enforceObservableRules = <T>(params: Params<T>): Atom<T> =>
+  createObservable(params, freezeValue)
 
 export default enforceObservableRules

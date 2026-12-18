@@ -1,4 +1,4 @@
-import NetInfo from '@exodus/netinfo'
+import NetInfo from '@react-native-community/netinfo'
 // eslint-disable-next-line no-restricted-imports -- TODO: Fix this the next time the file is edited.
 import lodash from 'lodash'
 import { AppState, DeviceEventEmitter, Platform } from 'react-native'

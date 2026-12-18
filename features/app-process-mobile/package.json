@@ -1,7 +1,7 @@
 {
   "name": "@exodus/app-process-mobile",
   "author": "Exodus Movement, Inc.",
-  "version": "3.10.1",
+  "version": "3.11.0",
   "license": "MIT",
   "homepage": "https://github.com/ExodusMovement/exodus/tree/master/libs/features/app-process-mobile",
   "bugs": {
@@ -31,20 +31,21 @@
     "!**/__tests__/**"
   ],
   "dependencies": {
-    "@exodus/atoms": "^10.3.3",
-    "@exodus/basic-utils": "^5.0.0",
-    "@exodus/netinfo": "^1.4.2",
-    "@exodus/redux-dependency-injection": "^5.0.0",
+    "@exodus/atoms": "workspace:^",
+    "@exodus/basic-utils": "workspace:^",
+    "@exodus/redux-dependency-injection": "workspace:^",
     "@exodus/zod": "^3.24.4",
     "lodash": "^4.17.21",
     "make-concurrent": "^5.4.0"
   },
   "devDependencies": {
     "@exodus/logger": "workspace:^",
+    "@react-native-community/netinfo": "^1.4.1",
     "react-native": "^0.71.11",
     "redux": "^4.2.1"
   },
   "peerDependencies": {
+    "@react-native-community/netinfo": "^1.4.1",
     "react-native": ">=0.71.11 <0.79.0"
   },
   "publishConfig": {

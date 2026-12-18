@@ -3,6 +3,51 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.2.6](https://github.com/ExodusMovement/exodus/compare/@exodus/activity-txs@6.2.5...@exodus/activity-txs@6.2.6) (2026-12-10)
+
+### Performance Improvements
+
+- **activity-txs:** reuse the activity row schema ([#50879](https://github.com/ExodusMovement/exodus/issues/50879)) ([841a1b2](https://github.com/ExodusMovement/exodus/commit/841a1b2d2fda2dfbe0c162ae3f94c1bc85fc87dd))
+
+## [6.2.5](https://github.com/ExodusMovement/exodus/compare/@exodus/activity-txs@6.2.4...@exodus/activity-txs@6.2.5) (2026-12-09)
+
+### Bug Fixes
+
+- **activity-txs:** treat equal activity timestamps as ties ([#50753](https://github.com/ExodusMovement/exodus/issues/50753)) ([ed6bc07](https://github.com/ExodusMovement/exodus/commit/ed6bc07868b83da9810e00897909cced63b130af))
+
+## [6.2.4](https://github.com/ExodusMovement/exodus/compare/@exodus/activity-txs@6.2.3...@exodus/activity-txs@6.2.4) (2026-12-08)
+
+### Performance Improvements
+
+- **activity-txs:** avoid copying grouped activity rows ([#50877](https://github.com/ExodusMovement/exodus/issues/50877)) ([6e6f566](https://github.com/ExodusMovement/exodus/commit/6e6f56641f931dc0bbd8094b8628e8dcbf7efa22))
+
+## [6.2.3](https://github.com/ExodusMovement/exodus/compare/@exodus/activity-txs@6.2.2...@exodus/activity-txs@6.2.3) (2026-12-07)
+
+### Performance Improvements
+
+- **activity-txs:** bound createMultiActivity selector cache with LRU eviction ([#50498](https://github.com/ExodusMovement/exodus/issues/50498)) ([0164b8c](https://github.com/ExodusMovement/exodus/commit/0164b8c82c1e5536135bfcb7ffa2f50af9363c16))
+- **activity-txs:** count unmatched swap legs by amount ([#50838](https://github.com/ExodusMovement/exodus/issues/50838)) ([c387823](https://github.com/ExodusMovement/exodus/commit/c3878233bf9d7481b07f0fe29bdb79cdfbbb6919))
+- **activity-txs:** deduplicate combined rows in one pass ([#50839](https://github.com/ExodusMovement/exodus/issues/50839)) ([e37d39f](https://github.com/ExodusMovement/exodus/commit/e37d39fbeb0e7568a83d1553ee9d13a3edf1b46d))
+- **activity-txs:** skip grouping unbatched history prefixes ([#50840](https://github.com/ExodusMovement/exodus/issues/50840)) ([c8edee5](https://github.com/ExodusMovement/exodus/commit/c8edee5a228f4aa77ad6ec0d9bc253c8e254d058))
+
+## [6.2.2](https://github.com/ExodusMovement/exodus/compare/@exodus/activity-txs@6.2.1...@exodus/activity-txs@6.2.2) (2026-11-18)
+
+### Performance Improvements
+
+- **activity-txs:** sort multi activity on precomputed timestamps ([#49562](https://github.com/ExodusMovement/exodus/issues/49562)) ([901d704](https://github.com/ExodusMovement/exodus/commit/901d7047337828dfa62ed183a378f2f79025fdd1))
+
+## [6.2.1](https://github.com/ExodusMovement/exodus/compare/@exodus/activity-txs@6.2.0...@exodus/activity-txs@6.2.1) (2026-11-13)
+
+### Bug Fixes
+
+- **activity-txs:** use each order's amount for batched fiat payout rows ([#47315](https://github.com/ExodusMovement/exodus/issues/47315)) ([df17ecd](https://github.com/ExodusMovement/exodus/commit/df17ecddb625c678b9cb68b438fb42a83243a050))
+
+## [6.2.0](https://github.com/ExodusMovement/exodus/compare/@exodus/activity-txs@6.1.9...@exodus/activity-txs@6.2.0) (2026-11-10)
+
+### Features
+
+- **fiat-ramp:** migrate to TypeScript ([#48870](https://github.com/ExodusMovement/exodus/issues/48870)) ([2a26318](https://github.com/ExodusMovement/exodus/commit/2a2631809cbae4de9fa41cc82a88d16c15116893))
+
 ## [6.1.9](https://github.com/ExodusMovement/exodus/compare/@exodus/activity-txs@6.1.8...@exodus/activity-txs@6.1.9) (2026-09-02)
 
 ### Bug Fixes

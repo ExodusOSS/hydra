@@ -258,6 +258,43 @@ describe('MockablePublicKeyProvider', () => {
     })
   })
 
+  describe('reading mocked xpubs', () => {
+    const keyIdentifier = new KeyIdentifier({
+      assetName: 'bitcoin',
+      keyType: 'secp256k1',
+      derivationAlgorithm: 'BIP32',
+      derivationPath: "m/44'/0'/0'",
+    })
+
+    it.each([
+      { useMockedXpubs: undefined, dev: true, expected: 'xpub-mocked' },
+      { useMockedXpubs: undefined, dev: false, expected: 'xpub-derived' },
+      { useMockedXpubs: true, dev: false, expected: 'xpub-mocked' },
+      { useMockedXpubs: false, dev: true, expected: 'xpub-derived' },
+    ])(
+      'returns $expected when useMockedXpubs is $useMockedXpubs and dev is $dev',
+      async ({ useMockedXpubs, dev, expected }) => {
+        const keychain = {
+          exportKey: jest.fn().mockResolvedValue({ xpub: 'xpub-derived', publicKey: undefined }),
+        }
+        instance = new MockablePublicKeyProvider({
+          ...deps,
+          keychain,
+          config: { useMockedXpubs },
+          getBuildMetadata: async () => ({ dev }),
+          publicKeyStore: {
+            ...publicKeyStore,
+            get: jest.fn().mockResolvedValue({ xpub: 'xpub-mocked', publicKey: undefined }),
+          },
+        } as unknown as MockablePublicKeyProviderDependencies)
+
+        await expect(
+          instance.getExtendedPublicKey({ walletAccount: 'exodus_0', keyIdentifier })
+        ).resolves.toBe(expected)
+      }
+    )
+  })
+
   describe('clearAllMocks', () => {
     it('clears all mocks at once', async () => {
       jest.clearAllMocks()

@@ -1,6 +1,8 @@
 // eslint-disable-next-line no-restricted-imports -- TODO: Fix this the next time the file is edited.
 import lodash from 'lodash'
 import { pickBy } from '@exodus/basic-utils'
+import { toBase64 } from '@exodus/bytes/base64.js'
+import { toHex } from '@exodus/bytes/hex.js'
 import typeforce from '@exodus/typeforce'
 
 const HTTP_METHODS = ['get', 'post', 'delete', 'put', 'patch']
@@ -11,6 +13,7 @@ const DEFAULT_CONFIG = {
 }
 
 const urlJoin = (a, b) => a.replace(/\/+$/u, '') + '/' + b.replace(/^\/+/u, '')
+const encode = (value, toString) => (typeof value === 'string' ? value : toString(value))
 const DEFAULT_AUTH_OPTION_VALUE = true
 
 const getHeadersFromMetadata = (metadata) =>
@@ -151,11 +154,10 @@ class Client {
         return
       }
 
+      const publicKey = encode(keyPair.publicKey, toHex)
       const { challenge } = await this._request('POST', authChallengeUrl, {
         auth: false,
-        data: {
-          publicKey: keyPair.publicKey.toString('hex'),
-        },
+        data: { publicKey },
       })
 
       let encodedChallenge = Buffer.from(challenge, 'base64')
@@ -168,8 +170,8 @@ class Client {
       const { token } = await this._request('POST', authTokenUrl, {
         auth: false,
         data: {
-          publicKey: keyPair.publicKey.toString('hex'),
-          signedChallenge: signedChallenge.toString('base64'),
+          publicKey,
+          signedChallenge: encode(signedChallenge, toBase64),
         },
       })
 

@@ -11,7 +11,6 @@ const assetsModuleDefinition = {
     'storage?',
     'iconsStorage?',
     'assetPlugins',
-    'combinedAssetsList?',
     'validateCustomToken?',
     'config?',
     'fetch',

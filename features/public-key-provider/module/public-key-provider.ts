@@ -114,6 +114,12 @@ export class PublicKeyProvider {
     return this.#traversePathForXpub(params)
   }
 
+  protected async canUseStoredKeys(walletAccount: WalletAccount): Promise<boolean> {
+    if (walletAccount.isHardware) return true
+    const buildMetadata = await this.#getBuildMetadata()
+    return Boolean(buildMetadata.dev)
+  }
+
   #exportPublic = async ({
     walletAccount: walletAccountName,
     keyIdentifier,
@@ -141,9 +147,7 @@ export class PublicKeyProvider {
     // Ensure key identifier is of the right type and frozen
     keyIdentifier = new KeyIdentifier(keyIdentifier)
 
-    const buildMetadata = await this.#getBuildMetadata()
-
-    if (buildMetadata.dev || walletAccount.isHardware) {
+    if (await this.canUseStoredKeys(walletAccount)) {
       const cached = await this.#getCachedPublicKey({
         keyIdentifier,
         walletAccountName,

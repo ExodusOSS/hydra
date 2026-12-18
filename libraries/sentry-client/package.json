@@ -1,6 +1,6 @@
 {
   "name": "@exodus/sentry-client",
-  "version": "6.5.0",
+  "version": "6.5.1",
   "description": "API client for sanitizing and sending errors to Sentry.io",
   "author": "Exodus Movement, Inc.",
   "type": "module",
@@ -41,8 +41,8 @@
   },
   "dependencies": {
     "@exodus/crypto": "^1.0.0-rc.16",
-    "@exodus/errors": "^3.4.0",
-    "@exodus/typeforce": "^1.18.0"
+    "@exodus/errors": "workspace:^",
+    "@exodus/typeforce": "workspace:^"
   },
   "publishConfig": {
     "access": "public",

@@ -59,6 +59,18 @@ describe('filter', () => {
     })
   })
 
+  test('get rejects when predicate throws on a later value', async () => {
+    const atom = filter(baseAtom, (value) => {
+      if (value === 'The Joker') throw new Error('predicate failed')
+      return value !== 'Bruce Wayne'
+    })
+
+    const promise = atom.get()
+    await baseAtom.set('The Joker')
+
+    await expect(promise).rejects.toThrow('predicate failed')
+  })
+
   describe('observe', () => {
     test('filters values not matching predicate', async () => {
       const handler = jest.fn()

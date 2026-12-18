@@ -2,7 +2,7 @@ globalThis.__DEV__ = true
 
 const { jest } = globalThis
 
-jest.mock('@exodus/netinfo', () => ({
+jest.mock('@react-native-community/netinfo', () => ({
   __esModule: true,
   default: {
     addEventListener: jest.fn(),

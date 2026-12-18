@@ -1,4 +1,6 @@
 import { restrictConcurrency } from '@exodus/basic-utils'
+import * as keychain from '@exodus/react-native-keychain'
+import { Platform } from 'react-native'
 // oxlint-disable-next-line no-restricted-imports -- isEqual and findLast are not available in @exodus/basic-utils.
 import lodash from 'lodash'
 import {
@@ -6,14 +8,21 @@ import {
   AUTH_KEYSTORE_DEVICE_AUTH_KEY,
   AUTH_KEYSTORE_BIO_AUTH_TRIGGER_KEY,
   AUTH_KEYSTORE_DEVICE_AUTH_TRIGGER_KEY,
+  AUTH_KEYSTORE_DEVICE_AUTH_PASSCODE_TRIGGER_KEY,
   AUTH_KEYSTORE_PIN_KEY,
+  AUTH_KEYSTORE_PIN_PENDING_KEY,
   ACCESS_CONTROL_BIOMETRY_CURRENT_SET,
   ACCESSIBLE_WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   AUTHENTICATION_TYPE,
   ACCESS_CONTROL_USER_PRESENCE,
+  ACCESS_CONTROL_DEVICE_PASSCODE,
   defaultConfig,
 } from '../constants.js'
-import { DeviceAuthenticationUnavailableError, InvalidPasscodeLengthError } from './utils/errors.js'
+import {
+  DeviceAuthenticationUnavailableError,
+  InvalidPasscodeLengthError,
+  PinUnverifiableError,
+} from './utils/errors.js'
 
 const { isEqual, findLast } = lodash
 
@@ -32,6 +41,7 @@ class Auth {
   #keyPrefix
   #biometry
   #canUseDeviceAuth
+  #pinStandInGate = false
 
   constructor({
     keystore,
@@ -75,7 +85,54 @@ class Auth {
     }
   }
 
-  hasPin = () => this.#keystore.getSecret(this.#key(AUTH_KEYSTORE_PIN_KEY)).then(Boolean)
+  hasPin = () => this.#getPinState().then(({ exists }) => exists)
+
+  #getPinState = async () => {
+    const { pin, parked, pinError } = await this.#readPinEntries()
+    if (pin) return { exists: true, unverifiable: false }
+    if (parked) return { exists: true, unverifiable: false, parked: true }
+    if (pinError) return { exists: true, unverifiable: true }
+
+    return { exists: false, unverifiable: false }
+  }
+
+  #readPinEntries = async () => {
+    const entries = { pin: undefined, parked: undefined, pinError: undefined }
+    const readMain = async () => {
+      try {
+        entries.pin = await this.#keystore.getSecret(this.#key(AUTH_KEYSTORE_PIN_KEY))
+      } catch (error) {
+        if (!isUndecryptableEntryError(error)) throw error
+
+        entries.pinError = error
+      }
+    }
+
+    await readMain()
+    if (entries.pin) return entries
+
+    try {
+      entries.parked = await this.#keystore.getSecret(this.#key(AUTH_KEYSTORE_PIN_PENDING_KEY))
+    } catch (error) {
+      if (!isUndecryptableEntryError(error)) throw error
+
+      entries.pinError ??= error
+    }
+
+    // A swap elsewhere deletes the main alias before rewriting it and drops the parked copy last, so an empty pair needs a second main read
+    if (!entries.parked && !entries.pinError) await readMain()
+
+    return entries
+  }
+
+  #finishParkedPin = async () => {
+    try {
+      const parked = await this.#keystore.getSecret(this.#key(AUTH_KEYSTORE_PIN_PENDING_KEY))
+      if (parked) await this.#writePin(parked, { alreadyParked: true })
+    } catch (error) {
+      this.#logger.warn('finishing the parked passcode swap failed', error?.message)
+    }
+  }
 
   #hasBioAuth = () => this.#hasFlag(AUTH_KEYSTORE_BIO_AUTH_KEY)
 
@@ -90,7 +147,7 @@ class Auth {
       if (!isUndecryptableEntryError(error)) throw error
 
       this.#logger.warn(`rewriting undecryptable ${flagKey} entry`, error.message)
-      // The failed read generated a fresh Keystore key for this alias, so the rewrite decrypts from now on
+      // Heals a corrupt blob or a missing key; a key that exists but cannot be read makes the save fail, which is only logged
       await this.#keystore
         .setSecret(key, true, flagKeyOpts)
         .catch((rewriteError) =>
@@ -100,10 +157,24 @@ class Auth {
     }
   }
 
+  #removeDeviceAuth = async () => {
+    if (Platform.OS === 'ios') {
+      await this.#keystore.deleteSecret(this.#key(AUTH_KEYSTORE_DEVICE_AUTH_PASSCODE_TRIGGER_KEY))
+    }
+
+    await this.#keystore.deleteSecret(this.#key(AUTH_KEYSTORE_DEVICE_AUTH_KEY))
+    await this.#keystore.deleteSecret(this.#key(AUTH_KEYSTORE_DEVICE_AUTH_TRIGGER_KEY))
+  }
+
+  #writePasscodeTrigger = () =>
+    this.#keystore.setSecret(this.#key(AUTH_KEYSTORE_DEVICE_AUTH_PASSCODE_TRIGGER_KEY), true, {
+      ...flagKeyOpts,
+      accessControl: ACCESS_CONTROL_DEVICE_PASSCODE,
+    })
+
   #setBioAuth = async (on, { useDeviceAuth } = {}) => {
     if (!on) {
-      await this.#keystore.deleteSecret(this.#key(AUTH_KEYSTORE_DEVICE_AUTH_KEY))
-      await this.#keystore.deleteSecret(this.#key(AUTH_KEYSTORE_DEVICE_AUTH_TRIGGER_KEY))
+      await this.#removeDeviceAuth()
       await this.#keystore.deleteSecret(this.#key(AUTH_KEYSTORE_BIO_AUTH_KEY))
       await this.#keystore.deleteSecret(this.#key(AUTH_KEYSTORE_BIO_AUTH_TRIGGER_KEY))
       return
@@ -117,6 +188,7 @@ class Auth {
         throw new DeviceAuthenticationUnavailableError()
       }
 
+      if (Platform.OS === 'ios') await this.#writePasscodeTrigger()
       await this.#keystore.setSecret(this.#key(AUTH_KEYSTORE_DEVICE_AUTH_TRIGGER_KEY), on, {
         ...flagKeyOpts,
         accessControl: ACCESS_CONTROL_USER_PRESENCE, // This flag allows iOS to fallback to device pin.
@@ -130,20 +202,38 @@ class Auth {
         accessControl: ACCESS_CONTROL_BIOMETRY_CURRENT_SET,
       })
       await this.#keystore.setSecret(this.#key(AUTH_KEYSTORE_BIO_AUTH_KEY), on, flagKeyOpts)
-      await this.#keystore.deleteSecret(this.#key(AUTH_KEYSTORE_DEVICE_AUTH_KEY))
-      await this.#keystore.deleteSecret(this.#key(AUTH_KEYSTORE_DEVICE_AUTH_TRIGGER_KEY))
+      await this.#removeDeviceAuth()
     }
   }
 
   load = () => this.#enqueue(this.#load)
 
   #load = async () => {
-    const hasPin = await this.hasPin()
+    let pinState = await this.#getPinState()
+    if (pinState.parked) {
+      await this.#finishParkedPin()
+      pinState = await this.#getPinState()
+    } else if (pinState.exists && !pinState.unverifiable) {
+      await this.#removeParkedPin()
+    }
+
+    const { exists: hasPin, unverifiable: pinUnverifiable } = pinState
     const hasBioAuth = await this.#hasBioAuth()
     const hasDeviceAuthFlag = await this.#hasDeviceAuth()
     const biometry = await this.#biometry.get()
 
-    await this.#syncDeviceAuth(hasDeviceAuthFlag, { hasPin, biometry, hasBioAuth })
+    if (hasDeviceAuthFlag && Platform.OS === 'ios') {
+      try {
+        const exists = await keychain.hasInternetCredentials({
+          server: this.#key(AUTH_KEYSTORE_DEVICE_AUTH_PASSCODE_TRIGGER_KEY),
+        })
+        if (!exists) await this.#writePasscodeTrigger()
+      } catch {
+        this.#logger.warn('Could not provision the Device Lock passcode trigger')
+      }
+    }
+
+    await this.#syncDeviceAuth(hasDeviceAuthFlag, { hasPin, pinUnverifiable, biometry, hasBioAuth })
   }
 
   // Reached from a failed OS prompt, so it must never reject
@@ -160,7 +250,11 @@ class Auth {
 
   // A false probe can be a native error; availability must never disable configured authentication.
   #syncDeviceAuth = async (hasDeviceAuthFlag, otherAuthState = {}) => {
-    const canAuth = hasDeviceAuthFlag ? await this.#probeDeviceAuth() : false
+    const { pinUnverifiable = false } = otherAuthState
+    const canAuth = hasDeviceAuthFlag || pinUnverifiable ? await this.#probeDeviceAuth() : false
+    if (!pinUnverifiable) this.#pinStandInGate = false
+    else if (canAuth !== undefined) this.#pinStandInGate = canAuth === true
+
     await this.#mergeIntoAtom((current) => ({
       ...otherAuthState,
       deviceAuthEnabled: hasDeviceAuthFlag,
@@ -177,7 +271,7 @@ class Auth {
     }
   }
 
-  // Dedupes against the persisted log rather than the in-memory atom so a drop is recorded once, not on every cold start
+  // Dedupes persisted state transitions across cold starts; a healthy first load stays quiet.
   #recordDeviceAuthAvailability = async (event) => {
     try {
       const events = await this.#eventLogAtom.get()
@@ -188,10 +282,7 @@ class Auth {
           event === 'device_auth_restored' ||
           event === 'device_auth_disabled'
       )
-      const wasUnavailable = lastEvent?.event === 'device_auth_unavailable'
-      const isUnavailable = event === 'device_auth_unavailable'
-
-      if (isUnavailable !== wasUnavailable) {
+      if (lastEvent ? lastEvent.event !== event : event === 'device_auth_unavailable') {
         await this.#eventLog.record({ event })
       }
     } catch (error) {
@@ -217,9 +308,10 @@ class Auth {
       }
 
       const { hasBioAuth, biometry, hasPin, hasDeviceAuth } = data
+      const standIn = Boolean(data.pinUnverifiable && this.#pinStandInGate)
 
       data.hasBioAuth = hasBioAuth && !!biometry
-      data.hasDeviceAuth = hasDeviceAuth && !data.hasBioAuth
+      data.hasDeviceAuth = (hasDeviceAuth || standIn) && (!data.hasBioAuth || data.pinUnverifiable)
       data.shouldAuthenticate = hasDeviceAuth || hasBioAuth || hasPin
 
       if (isEqual(current, data)) return current
@@ -237,15 +329,93 @@ class Auth {
         throw new InvalidPasscodeLengthError()
       }
 
-      await this.#keystore.setSecret(this.#key(AUTH_KEYSTORE_PIN_KEY), value)
-      await this.#mergeIntoAtom({ hasPin: true })
+      await this.#writePin(value)
+      this.#pinStandInGate = false
+      await this.#mergeIntoAtom((current) => ({
+        hasPin: true,
+        pinUnverifiable: false,
+        hasDeviceAuth: Boolean(current?.deviceAuthEnabled),
+      }))
 
       await this.#eventLog.record({ event: 'pin_auth_set' })
     })
 
+  #writePin = async (value, { alreadyParked = false } = {}) => {
+    const key = this.#key(AUTH_KEYSTORE_PIN_KEY)
+    let keepParkedOnFailure = alreadyParked
+    if (!alreadyParked) {
+      const hadMain = await this.#hasMainPinEntry().catch(() => false)
+      keepParkedOnFailure = !hadMain && (await this.#hasParkedPinEntry())
+      await this.#parkPin(value)
+    }
+
+    try {
+      await this.#keystore.setSecret(key, value)
+    } catch (error) {
+      if (!isUndecryptableEntryError(error)) {
+        if (!keepParkedOnFailure) await this.#removeParkedPin()
+
+        throw error
+      }
+
+      await this.#keystore.deleteSecret(key)
+      await this.#keystore.setSecret(key, value)
+    }
+
+    await this.#removeParkedPin()
+  }
+
+  #removeParkedPin = () =>
+    this.#keystore
+      .deleteSecret(this.#key(AUTH_KEYSTORE_PIN_PENDING_KEY))
+      .catch((error) => this.#logger.warn('removing the parked passcode failed', error?.message))
+
+  #parkPin = async (value) => {
+    const pendingKey = this.#key(AUTH_KEYSTORE_PIN_PENDING_KEY)
+    try {
+      await this.#keystore.setSecret(pendingKey, value)
+    } catch (error) {
+      if (!isUndecryptableEntryError(error)) throw error
+      if (!(await this.#hasMainPinEntry())) throw error
+      if (!(await this.#canRecreateParkedPin())) throw error
+
+      await this.#keystore.deleteSecret(pendingKey)
+      await this.#keystore.setSecret(pendingKey, value)
+    }
+  }
+
+  #canRecreateParkedPin = async () => {
+    try {
+      return !(await this.#keystore.getSecret(this.#key(AUTH_KEYSTORE_PIN_PENDING_KEY)))
+    } catch (error) {
+      return isUndecryptableEntryError(error)
+    }
+  }
+
+  #hasParkedPinEntry = async () => {
+    try {
+      return Boolean(await this.#keystore.getSecret(this.#key(AUTH_KEYSTORE_PIN_PENDING_KEY)))
+    } catch {
+      return true
+    }
+  }
+
+  #hasMainPinEntry = async () => {
+    try {
+      return Boolean(await this.#keystore.getSecret(this.#key(AUTH_KEYSTORE_PIN_KEY)))
+    } catch (error) {
+      if (!isUndecryptableEntryError(error)) throw error
+
+      return true
+    }
+  }
+
   isCorrectPin = async (input) => {
-    const pin = await this.#keystore.getSecret(this.#key(AUTH_KEYSTORE_PIN_KEY))
-    return !!pin && pin === input
+    const { pin, parked, pinError } = await this.#readPinEntries()
+    const expected = pin ?? parked
+    if (!expected && pinError) throw new PinUnverifiableError({ cause: pinError })
+
+    return !!expected && expected === input
   }
 
   enableBioAuth = (options) => this.#enqueue(() => this.#enableBioAuth(options))
@@ -278,6 +448,13 @@ class Auth {
     await this.#recordDeviceAuthAvailability('device_auth_disabled')
   }
 
+  getDeviceAuthPasscodeTrigger = async () => {
+    if (Platform.OS !== 'ios' || !(await this.#hasDeviceAuth())) return
+    return this.#keystore.getSecret(this.#key(AUTH_KEYSTORE_DEVICE_AUTH_PASSCODE_TRIGGER_KEY), {
+      retry: false,
+    })
+  }
+
   getBioAuthTrigger = async () => {
     const isAuthenticated = await this.#keystore.getSecret(
       this.#key(AUTH_KEYSTORE_DEVICE_AUTH_TRIGGER_KEY)
@@ -297,8 +474,14 @@ class Auth {
 
   #removePin = async () => {
     await this.#disableBioAuth()
+    await this.#keystore.deleteSecret(this.#key(AUTH_KEYSTORE_PIN_PENDING_KEY))
     await this.#keystore.deleteSecret(this.#key(AUTH_KEYSTORE_PIN_KEY))
-    await this.#mergeIntoAtom({ hasPin: false })
+    this.#pinStandInGate = false
+    await this.#mergeIntoAtom((current) => ({
+      hasPin: false,
+      pinUnverifiable: false,
+      hasDeviceAuth: Boolean(current?.deviceAuthEnabled),
+    }))
 
     await this.#eventLog.record({ event: 'pin_auth_removed' })
   }

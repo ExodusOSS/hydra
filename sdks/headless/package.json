@@ -1,6 +1,6 @@
 {
   "name": "@exodus/headless",
-  "version": "5.0.0-rc.105",
+  "version": "5.0.0-rc.106",
   "description": "The platform-agnostic Exodus wallet SDK",
   "author": "Exodus Movement, Inc.",
   "type": "module",

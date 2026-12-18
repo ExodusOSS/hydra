@@ -162,3 +162,7 @@ An atom that emits the current status of all feature flags as an object map:
 ### featureFlags
 
 Module that overrides local values for feature flags based on `remoteConfig` and `geolocation`. It writes values to atoms in `featureFlagAtoms`, but it might be easier to observe the aggregate feature flags atom `featureFlagsAtom`.
+
+### featureFlagsReport
+
+Report node with the `featureFlags` namespace. It exports the sorted names of the feature flags that are on.

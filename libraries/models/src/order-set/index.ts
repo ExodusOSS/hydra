@@ -92,14 +92,6 @@ class OrderSet {
   addBulk(items: Order[]) {
     if (!items) return this
 
-    for (const item of items) {
-      // implies we already have it, consider throwing
-      // for now, maintain the same behavior
-      if (this.get(item)) {
-        console.log(`OrderSet#add() already has #{item.orderId}`)
-      }
-    }
-
     return createOrderSet({
       items: new Map([...this._items.values(), ...items].map((item) => [String(item), item])),
     })

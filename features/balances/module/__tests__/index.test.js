@@ -98,7 +98,7 @@ const createAvailableAssetNamesAtom = () =>
     defaultValue: defaultAvailableAssetNames,
   })
 
-const setupModules = ({ config } = {}) => {
+const setupModules = ({ config, errorTracking } = {}) => {
   storage = createStorage()
   assetsModule = createAssetsModuleMock()
   assetsAtom = createInMemoryAtom({ defaultValue: { value: assets } })
@@ -130,6 +130,7 @@ const setupModules = ({ config } = {}) => {
     txLogsAtom,
     feeDataAtom,
     accountStatesAtom,
+    errorTracking,
     logger: { log: jest.fn(), warn: jest.fn(), error: jest.fn() },
   })
 }
@@ -1428,6 +1429,70 @@ describe('balances module', () => {
     expect(isSafe('getBalancesForAssetSource')).toBe(true)
   })
 
+  test.each(['load', 'asset availability change'])(
+    'a failed token calculation does not hide its base asset balance on %s',
+    async (trigger) => {
+      setupModules({ errorTracking: { track: jest.fn() } })
+      const { accountStateBasedBalanceAsset: baseAsset, accountStateBasedBalanceToken: token } =
+        assets
+      const walletAccount = walletAccountNames[0]
+      const balance = baseAsset.currency.defaultUnit(1)
+      const AccountState = baseAsset.api.createAccountState()
+      await storage
+        .namespace('blockchain')
+        .namespace('states')
+        .set(`${walletAccount}:${baseAsset.name}`, AccountState.create({ balance }).toJSON())
+
+      jest.spyOn(token.api, 'getBalances').mockImplementation(() => {
+        throw new Error('Token balance is unavailable')
+      })
+
+      if (trigger === 'asset availability change') {
+        await availableAssetNamesAtom.set([])
+      }
+
+      await blockchainMetadata.load()
+      await balances.load()
+      await waitUntil({ atom: balancesAtom, predicate: (value) => !!value?.balances })
+
+      if (trigger === 'asset availability change') {
+        await availableAssetNamesAtom.set([baseAsset.name, token.name])
+        await new Promise(setImmediate)
+      }
+
+      expectBalances(await balancesAtom.get(), {
+        balances: { [walletAccount]: { [baseAsset.name]: { balance, total: balance } } },
+      })
+    }
+  )
+
+  test('loads a token balance when its base asset is unavailable', async () => {
+    setupModules()
+    const { accountStateBasedBalanceAsset: baseAsset, accountStateBasedBalanceToken: token } =
+      assets
+    const walletAccount = walletAccountNames[0]
+    const balance = token.currency.defaultUnit(2)
+    const AccountState = baseAsset.api.createAccountState()
+    await storage
+      .namespace('blockchain')
+      .namespace('states')
+      .set(
+        `${walletAccount}:${baseAsset.name}`,
+        AccountState.create({ tokenBalances: { [token.name]: balance } }).toJSON()
+      )
+    await availableAssetNamesAtom.set([token.name])
+
+    await blockchainMetadata.load()
+    await balances.load()
+    await waitUntil({ atom: balancesAtom, predicate: (value) => !!value?.balances })
+
+    const loaded = await balancesAtom.get()
+    expectBalances(loaded, {
+      balances: { [walletAccount]: { [token.name]: { balance, total: balance } } },
+    })
+    expect(loaded.balances[walletAccount][baseAsset.name]).toBeUndefined()
+  })
+
   test('should return independent copies on each flush (mutation isolation)', async () => {
     const { accountStateBasedBalanceAsset } = assets
     const walletAccount = walletAccountNames[0]
@@ -1464,6 +1529,34 @@ describe('balances module', () => {
     expect(
       balances2.balances[walletAccount][accountStateBasedBalanceAsset.name].total.equals(newBalance)
     ).toBe(true)
+  })
+
+  test('should keep references of untouched balances across a flush', async () => {
+    const { accountStateBasedBalanceAsset, txLogBasedBalanceAsset } = assets
+    const [walletAccount, otherWalletAccount] = walletAccountNames
+
+    await initializeModules()
+
+    const before = await balancesAtom.get()
+
+    await blockchainMetadata.updateAccountState({
+      walletAccount,
+      assetName: accountStateBasedBalanceAsset.name,
+      newData: { balance: accountStateBasedBalanceAsset.currency.defaultUnit(1) },
+    })
+
+    const after = await balancesAtom.get()
+
+    expect(after.balances[otherWalletAccount]).toBe(before.balances[otherWalletAccount])
+    expect(after.balances[walletAccount][txLogBasedBalanceAsset.name]).toBe(
+      before.balances[walletAccount][txLogBasedBalanceAsset.name]
+    )
+    expect(after.balances[walletAccount][accountStateBasedBalanceAsset.name]).not.toBe(
+      before.balances[walletAccount][accountStateBasedBalanceAsset.name]
+    )
+    expect(before.balances[walletAccount][accountStateBasedBalanceAsset.name].total.isZero).toBe(
+      true
+    )
   })
 
   test('should compute only newly available assets incrementally', async () => {

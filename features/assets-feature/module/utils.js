@@ -7,15 +7,46 @@ import assert from 'minimalistic-assert'
 const { get } = lodash
 
 const BLACKLISTED_ERRORS = [/Cannot destructure property 'owner'/u]
+const MIN_INDEXED_LOOKUPS = 12
 
-export const getAssetFromAssetId = (assets, assetId, baseAssetName) => {
+const normalizeAssetId = (assetId, baseAssetName) => {
   assert(assetId, 'getAssetFromAssetId(): assetId is required')
   assert(baseAssetName, 'getAssetFromAssetId(): baseAssetName is required')
   // ignore letter-case for assets that support checksummed addresses
-  assetId = assetId.toLowerCase()
+  return assetId.toLowerCase()
+}
+
+export const getAssetFromAssetId = (assets, assetId, baseAssetName) => {
+  const normalizedAssetId = normalizeAssetId(assetId, baseAssetName)
   return Object.values(assets).find(
-    (asset) => assetId === asset.assetId?.toLowerCase() && baseAssetName === asset.baseAsset.name
+    (asset) =>
+      normalizedAssetId === asset.assetId?.toLowerCase() && baseAssetName === asset.baseAsset.name
   )
+}
+
+export const createAssetIdLookup = (assets, lookupCount) => {
+  if (lookupCount < MIN_INDEXED_LOOKUPS) {
+    return (assetId, baseAssetName) => getAssetFromAssetId(assets, assetId, baseAssetName)
+  }
+
+  const assetsByNetwork = new Map()
+  for (const asset of Object.values(assets)) {
+    const assetId = asset.assetId?.toLowerCase()
+    if (!assetId) continue
+    const network = asset.baseAsset.name
+    let byId = assetsByNetwork.get(network)
+    if (!byId) {
+      byId = new Map()
+      assetsByNetwork.set(network, byId)
+    }
+
+    if (!byId.has(assetId)) byId.set(assetId, asset)
+  }
+
+  return (assetId, baseAssetName) => {
+    const normalizedAssetId = normalizeAssetId(assetId, baseAssetName)
+    return assetsByNetwork.get(baseAssetName)?.get(normalizedAssetId)
+  }
 }
 
 export const isDisabledCustomToken = (asset) =>

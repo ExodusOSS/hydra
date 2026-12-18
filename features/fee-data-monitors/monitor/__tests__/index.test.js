@@ -162,10 +162,12 @@ describe('remote fee data across several assets', () => {
   let remoteConfigAtom
   let feeDataAtom
   let monitors
+  let logger
 
   beforeEach(async () => {
     remoteConfigAtom = createInMemoryAtom({ defaultValue: { config: { assets: {} } } })
     feeDataAtom = createInMemoryAtom({ defaultValue: {} })
+    logger = { error: jest.fn() }
 
     monitors = createFeeMonitors({
       assetsAtom: createInMemoryAtom({
@@ -181,7 +183,7 @@ describe('remote fee data across several assets', () => {
       remoteConfigAtom,
       availableAssetNamesAtom: createInMemoryAtom({ defaultValue: defaultAvailableAssetNames }),
       baseAssetNamesToMonitorAtom: createInMemoryAtom({ defaultValue: [] }),
-      logger: { error: jest.fn() },
+      logger,
     })
 
     await monitors.start()
@@ -243,6 +245,146 @@ describe('remote fee data across several assets', () => {
     expect(published.ethereum).toEqual({ value: 22 })
     expect(published.bitcoin).toEqual({ value: 1 })
     expect(published.solana).toEqual({ value: 1 })
+  })
+
+  test('publishes one value for monitor updates that arrive together', async () => {
+    const received = []
+    const unobserve = feeDataAtom.observe((value) => received.push(value))
+    await settle()
+    const before = received.length
+
+    await Promise.all([
+      monitors.updateFee({ assetName: 'bitcoin', feeData: { value: 11 } }),
+      monitors.updateFee({ assetName: 'ethereum', feeData: { value: 22 } }),
+    ])
+    await settle()
+    unobserve()
+
+    expect(received.length - before).toBe(1)
+    expect(received.at(-1).bitcoin).toEqual({ value: 11 })
+    expect(received.at(-1).ethereum).toEqual({ value: 22 })
+  })
+
+  test('writes nothing for a monitor update that leaves the fee as it is', async () => {
+    await monitors.updateFee({ assetName: 'bitcoin', feeData: { value: 11 } })
+    await settle()
+    const received = []
+    const unobserve = feeDataAtom.observe((value) => received.push(value))
+    await settle()
+    const before = received.length
+
+    await monitors.updateFee({ assetName: 'bitcoin', feeData: { value: 11 } })
+    await settle()
+    unobserve()
+
+    expect(received.length - before).toBe(0)
+  })
+
+  test('monitor updates resolve while timers are held, and one write follows when they run', async () => {
+    const received = []
+    const unobserve = feeDataAtom.observe((value) => received.push(value))
+    await settle()
+    const before = received.length
+
+    jest.useFakeTimers()
+    let resolved = false
+    try {
+      const updates = []
+      for (let value = 11; value <= 20; value++) {
+        updates.push(monitors.updateFee({ assetName: 'bitcoin', feeData: { value } }))
+      }
+
+      void Promise.all(updates).then(() => {
+        resolved = true
+      })
+      for (let turn = 0; turn < 10; turn++) await Promise.resolve()
+      expect(resolved).toBe(true)
+      expect(received.length - before).toBe(0)
+      jest.runOnlyPendingTimers()
+    } finally {
+      jest.useRealTimers()
+    }
+
+    await settle()
+    unobserve()
+
+    expect(received.length - before).toBe(1)
+    expect(received.at(-1).bitcoin).toEqual({ value: 20 })
+  })
+
+  test('logs a failed fee map write and still publishes later ones', async () => {
+    const set = feeDataAtom.set
+    feeDataAtom.set = jest.fn(set).mockRejectedValueOnce(new Error('write failed'))
+
+    await monitors.updateFee({ assetName: 'bitcoin', feeData: { value: 11 } })
+    await settle()
+    await monitors.updateFee({ assetName: 'ethereum', feeData: { value: 22 } })
+    await settle()
+    feeDataAtom.set = set
+
+    const published = await feeDataAtom.get()
+
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('write failed'),
+      expect.any(Error)
+    )
+    expect(published.bitcoin).toEqual({ value: 11 })
+    expect(published.ethereum).toEqual({ value: 22 })
+  })
+
+  test('writes a fee change still waiting when stopped, and nothing after', async () => {
+    const set = feeDataAtom.set
+    const writes = []
+    feeDataAtom.set = (value) => {
+      writes.push(value)
+      return set(value)
+    }
+
+    await monitors.updateFee({ assetName: 'bitcoin', feeData: { value: 11 } })
+    monitors.stop()
+    const writesAtStop = writes.length
+    await settle()
+    feeDataAtom.set = set
+
+    expect(writesAtStop).toBe(1)
+    expect(writes).toHaveLength(1)
+    expect(writes[0].bitcoin).toEqual({ value: 11 })
+  })
+
+  test('every later monitor update reaches the atom, not only the first', async () => {
+    await monitors.updateFee({ assetName: 'bitcoin', feeData: { value: 11 } })
+    await settle()
+    await monitors.updateFee({ assetName: 'bitcoin', feeData: { value: 12 } })
+    await settle()
+
+    const published = await feeDataAtom.get()
+
+    expect(published.bitcoin).toEqual({ value: 12 })
+  })
+
+  test('an update applied while the fee map write is in flight is published too', async () => {
+    const set = feeDataAtom.set
+    let release
+    const held = new Promise((resolve) => {
+      release = resolve
+    })
+    feeDataAtom.set = jest.fn(async (value) => {
+      await held
+      return set(value)
+    })
+
+    await monitors.updateFee({ assetName: 'bitcoin', feeData: { value: 11 } })
+    await settle()
+    await monitors.updateFee({ assetName: 'ethereum', feeData: { value: 22 } })
+    release()
+    await settle()
+    await settle()
+    feeDataAtom.set = set
+
+    const published = await feeDataAtom.get()
+
+    expect(published.bitcoin).toEqual({ value: 11 })
+    expect(published.ethereum).toEqual({ value: 22 })
   })
 
   test('overlapping updates do not lose each other', async () => {

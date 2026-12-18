@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.10.1](https://github.com/ExodusMovement/exodus/compare/@exodus/asset-sources@1.10.0...@exodus/asset-sources@1.10.1) (2026-11-23)
+
+### Performance Improvements
+
+- reuse enabled and per-account asset selections across observers ([#49533](https://github.com/ExodusMovement/exodus/issues/49533)) ([c535d56](https://github.com/ExodusMovement/exodus/commit/c535d56c83dfdd4ba8dc1b279b8861f4e12b0bee))
+
 ## [1.10.0](https://github.com/ExodusMovement/exodus/compare/@exodus/asset-sources@1.9.3...@exodus/asset-sources@1.10.0) (2026-11-09)
 
 ### Features

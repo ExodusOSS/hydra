@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.11.0](https://github.com/ExodusMovement/exodus/compare/@exodus/app-process-mobile@3.10.2...@exodus/app-process-mobile@3.11.0) (2026-11-03)
+
+### Features
+
+- **app-process-mobile:** take @react-native-community/netinfo as a peer dependency ([#48362](https://github.com/ExodusMovement/exodus/issues/48362)) ([112e99d](https://github.com/ExodusMovement/exodus/commit/112e99dee8eed9deb7585ba7ce0449b60590b83f))
+
+## [3.10.2](https://github.com/ExodusMovement/exodus/compare/@exodus/app-process-mobile@3.10.1...@exodus/app-process-mobile@3.10.2) (2026-10-09)
+
+**Note:** Version bump only for package @exodus/app-process-mobile
+
 ## [3.10.1](https://github.com/ExodusMovement/exodus-hydra/compare/@exodus/app-process-mobile@3.10.0...@exodus/app-process-mobile@3.10.1) (2026-05-06)
 
 ### Bug Fixes

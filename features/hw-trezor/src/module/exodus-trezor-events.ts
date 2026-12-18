@@ -1,5 +1,7 @@
 import { TrezorEvents } from '@exodus/trezor-events'
 
+import type { EIP712TypedData, TrezorEventsConfig } from './types.js'
+
 interface SignEthereumMessageResult {
   signature: Buffer
   address: string
@@ -13,17 +15,12 @@ export class ExodusTrezorEvents extends TrezorEvents {
 
   declare signEthereumTypedData: (
     rawKeyPath: string | number[],
-    typedData: {
-      types: Record<string, { name: string; type: string }[]>
-      primaryType: string
-      domain: Record<string, unknown>
-      message: Record<string, unknown>
-    }
+    typedData: EIP712TypedData
   ) => Promise<SignEthereumMessageResult>
 
   #passphraseMode: 'standard' | 'hidden' = 'standard'
 
-  constructor(config: any) {
+  constructor(config: TrezorEventsConfig) {
     super(config)
   }
 

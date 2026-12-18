@@ -310,6 +310,40 @@ describe('addressProviderReport', () => {
     })
   })
 
+  it('should skip external wallet accounts', async () => {
+    const polymarketAccount = new WalletAccount({ source: WalletAccount.POLYMARKET_SRC, index: 0 })
+    const walletAccountName = polymarketAccount.toString()
+    const proxyAddress = '0x1234567890abcdef1234567890abcdef12345678'
+
+    const {
+      assetsAtom,
+      accountStatesAtom,
+      walletAccountsAtom,
+      addressProvider,
+      publicKeyProvider,
+    } = await setup({
+      walletAccounts: { [walletAccountName]: polymarketAccount },
+      externalWalletAddressesAtom: createInMemoryAtom({
+        defaultValue: { [walletAccountName]: { matic: proxyAddress } },
+      }),
+    })
+
+    const report = addressProviderReportDefinition.factory({
+      assetsAtom,
+      enabledWalletAccountsAtom: walletAccountsAtom,
+      accountStatesAtom,
+      availableAssetNamesByWalletAccountAtom: createInMemoryAtom({
+        defaultValue: { [walletAccountName]: ['matic'] },
+      }),
+      addressProvider,
+      publicKeyProvider,
+    })
+
+    const result = report.getSchema().parse(await report.export({ walletExists: true }))
+
+    expect(result).toEqual({})
+  })
+
   describe('extended keys', () => {
     let addressProvider
     let report

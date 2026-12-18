@@ -14,9 +14,9 @@ const CHAINED_SVC = 'chained'
 // - 'exchange': tx belongs to a swap and should be grouped into an exchange row
 // - 'tx': tx is a plain send/receive (or a base-asset fee tx) and shows on its own
 // - 'suppress': tx is the intermediate (bridge) leg of a chained swap and is hidden
-const classifyTx = ({ tx, orderSet }) => {
+const classifyTx = (tx, orderSet) => {
   const foundOrder = orderSet.getByTxId(tx.txId)
-  if (!foundOrder) return { type: 'tx' }
+  if (!foundOrder) return { tx, type: 'tx' }
 
   const isFromAsset = tx.coinName === foundOrder.fromAsset
   const isToAsset = tx.coinName === foundOrder.toAsset
@@ -44,56 +44,55 @@ const classifyTx = ({ tx, orderSet }) => {
     // activity row explaining where the asset came from.
     const isCompleted = foundOrder.exodusStatus === 'complete'
     if (foundOrder.svc === CHAINED_SVC && isBridgeMovement && isCompleted) {
-      return { type: 'suppress' }
+      return { tx, type: 'suppress', order: foundOrder }
     }
 
     // Otherwise this is a base-asset (fee-only) tx, shown as a normal tx.
-    return { type: 'tx' }
+    return { tx, type: 'tx' }
   }
 
   const isBatchedTx = tx.coinName === 'bitcoin' && tx.data.sent?.[tx.data.sentIndex]
   const isValidTx =
     isBatchedTx && foundOrder?.fromAmount ? tx.coinAmount.abs().equals(foundOrder.fromAmount) : true
 
-  return isValidTx ? { type: 'exchange', order: foundOrder } : { type: 'tx' }
+  return isValidTx ? { tx, type: 'exchange', order: foundOrder } : { tx, type: 'tx' }
 }
-
-const bridgeAmountKey = (tx) =>
-  tx.coinAmount ? `${tx.coinName}:${tx.coinAmount.abs().toBaseString()}` : undefined
-
-const amountSign = (tx) => (tx.coinAmount.toBaseString().startsWith('-') ? -1 : 1)
 
 const groupTxsWithSameOrder = ({ txs, orderSet, isIndexless }) => {
   const txList = Array.isArray(txs) ? txs : [...txs]
-  if (!orderSet) return txList.map((tx) => ({ tx, type: 'tx' }))
+  if (!orderSet || orderSet.size === 0) return txList.map((tx) => ({ tx, type: 'tx' }))
 
-  const classifiedTxs = txList.map((tx) => ({ tx, ...classifyTx({ tx, orderSet }) }))
+  const classifiedTxs = []
+  const orphanCounterparts = new Map()
+  for (const tx of txList) {
+    const group = classifyTx(tx, orderSet)
+    classifiedTxs.push(group)
 
-  const orphanCounterparts = []
-  for (const { tx, type } of classifiedTxs) {
-    if (type !== 'suppress' || !tx.coinAmount) continue
-    const order = orderSet.getByTxId(tx.txId)
-    if (!order || order.fromTxId !== order.toTxId) continue
-    const key = bridgeAmountKey(tx)
-    if (key) orphanCounterparts.push({ key, sign: amountSign(tx), used: false })
+    const { order, type } = group
+    if (type !== 'suppress' || order.fromTxId !== order.toTxId) continue
+    const key = `${tx.coinName}:${tx.coinAmount.toBaseString()}`
+    orphanCounterparts.set(key, (orphanCounterparts.get(key) ?? 0) + 1)
   }
 
   const isOrphanedBridgeLeg = (tx) => {
-    if (orphanCounterparts.length === 0 || !tx.coinAmount) return false
+    if (orphanCounterparts.size === 0 || !tx.coinAmount) return false
     if (orderSet.getByTxId(tx.txId)) return false
-    const key = bridgeAmountKey(tx)
-    if (!key) return false
-    const sign = amountSign(tx)
-    const match = orphanCounterparts.find((c) => !c.used && c.key === key && c.sign === -sign)
-    if (!match) return false
-    match.used = true
+
+    const amount = tx.coinAmount.toBaseString()
+    const oppositeAmount = amount.startsWith('-') ? amount.slice(1) : `-${amount}`
+    const key = `${tx.coinName}:${oppositeAmount}`
+    const remaining = orphanCounterparts.get(key)
+    if (!remaining) return false
+    if (remaining === 1) orphanCounterparts.delete(key)
+    else orphanCounterparts.set(key, remaining - 1)
     return true
   }
 
   const exchangeByOrderId = new Map()
   const result = []
 
-  for (const { tx, type, order } of classifiedTxs) {
+  for (const group of classifiedTxs) {
+    const { tx, type, order } = group
     if (type === 'suppress') {
       // Bridge leg of a chained swap, intentionally omitted from activity.
       continue
@@ -116,7 +115,7 @@ const groupTxsWithSameOrder = ({ txs, orderSet, isIndexless }) => {
 
       exchangeByOrderId.get(order.orderId).txs.push(tx)
     } else {
-      result.push({ tx, type: 'tx' })
+      result.push(group)
     }
   }
 
@@ -178,7 +177,8 @@ const createAssetSourceBaseActivitySelectorDefinition = {
                 })
                 if (!formattedTx) continue
 
-                activityResult.push({ ...formattedTx, walletAccount })
+                formattedTx.walletAccount = walletAccount
+                activityResult.push(formattedTx)
               }
             }
 
@@ -204,10 +204,8 @@ const createAssetSourceBaseActivitySelectorDefinition = {
                 const formattedOrder = formatUnindexedOrder({ assetName, order })
                 if (!formattedOrder) return
 
-                activityResult.push({
-                  ...formattedOrder,
-                  walletAccount,
-                })
+                formattedOrder.walletAccount = walletAccount
+                activityResult.push(formattedOrder)
               })
             }
 

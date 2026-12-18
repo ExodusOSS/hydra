@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.10.0](https://github.com/ExodusMovement/exodus/compare/@exodus/auth-mobile@6.9.8...@exodus/auth-mobile@6.10.0) (2026-11-20)
+
+### Features
+
+- **auth-mobile:** add passcode-only device auth trigger ([#49704](https://github.com/ExodusMovement/exodus/issues/49704)) ([a304d64](https://github.com/ExodusMovement/exodus/commit/a304d643b5b51fa531036e86a5ebeb5e2b38a5bd))
+
+## [6.9.8](https://github.com/ExodusMovement/exodus/compare/@exodus/auth-mobile@6.9.7...@exodus/auth-mobile@6.9.8) (2026-11-13)
+
+### Bug Fixes
+
+- **auth-mobile:** leave no passcode behind when the first write fails ([#49231](https://github.com/ExodusMovement/exodus/issues/49231)) ([25f1eca](https://github.com/ExodusMovement/exodus/commit/25f1eca1cbcfb920bcfd34104617581bb8b04f5e))
+
+## [6.9.7](https://github.com/ExodusMovement/exodus/compare/@exodus/auth-mobile@6.9.6...@exodus/auth-mobile@6.9.7) (2026-11-13)
+
+### Bug Fixes
+
+- **auth-mobile:** record restored and disabled transitions ([#47815](https://github.com/ExodusMovement/exodus/issues/47815)) ([a02dae4](https://github.com/ExodusMovement/exodus/commit/a02dae42ec936a3d67494328c56a46a3d7fe99ca))
+- **auth-mobile:** tolerate an undecryptable passcode entry ([#49055](https://github.com/ExodusMovement/exodus/issues/49055)) ([da77164](https://github.com/ExodusMovement/exodus/commit/da77164873c3c214efc4303d4abff2ae4f27784f))
+
 ## [6.9.6](https://github.com/ExodusMovement/exodus/compare/@exodus/auth-mobile@6.9.5...@exodus/auth-mobile@6.9.6) (2026-10-07)
 
 ### Bug Fixes

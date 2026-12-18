@@ -5,6 +5,12 @@ export { TokenStatus } from './api/index.js'
 
 export type RuntimeConfigFlags = Record<string, Record<string, string>>
 
+export type AssetsModuleConfig = {
+  useDynamicCombinedAssets?: boolean
+  dynamicCombinedAssetOverrides?: Record<string, string>
+  [key: string]: unknown
+}
+
 export type AssetsConfig = {
   multiAddressMode?: { defaults?: Record<string, boolean> }
   disabledPurposes?: { defaults?: Record<string, number[]> }
@@ -12,7 +18,7 @@ export type AssetsConfig = {
   compatibilityModeMultiAddressMode?: Record<string, boolean>
   runtimeConfigFlags?: RuntimeConfigFlags
   searchBasedAssetLoaderPlugin?: unknown
-  assetsModule?: Record<string, unknown>
+  assetsModule?: AssetsModuleConfig
 }
 
 declare const assets: (config?: AssetsConfig) => {

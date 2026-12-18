@@ -42,7 +42,11 @@ export const formatPrice = (
     useGrouping,
   })
 
-  if (formatZeroWithoutDecimals && parseFloat(result.replace(currencySymbol || '', '')) === 0) {
+  if (
+    formatZeroWithoutDecimals &&
+    !Object.is(priceNumber, 0) &&
+    parseFloat(result.replace(currencySymbol || '', '')) === 0
+  ) {
     return formatCurrency(0, {
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
@@ -72,8 +76,9 @@ export function formatAssetPrice({
   formatZeroWithoutDecimals?: boolean
 }) {
   const maxFraction = decimalsFromProps || getFiatAdaptiveFraction(price)
+  const amount = typeof price === 'number' && price !== 0 ? price : price.toString()
 
-  return formatPrice(price.toString(), {
+  return formatPrice(amount, {
     currency,
     maxFraction,
     useGrouping: true,

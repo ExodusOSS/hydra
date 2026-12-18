@@ -1,9 +1,9 @@
 import {
   hardwareWalletThpCredentialsAtomDefinition,
   hardwareWalletPairingPromptAtomDefinition,
-} from './atoms'
-import trezorDiscoveryDefinition from './module'
-import hardwareWalletTrezorPluginDefinition from './plugin'
+} from './atoms/index.js'
+import trezorDiscoveryDefinition from './module/index.js'
+import hardwareWalletTrezorPluginDefinition from './plugin/index.js'
 
 import type { Feature } from '@exodus/dependency-types'
 

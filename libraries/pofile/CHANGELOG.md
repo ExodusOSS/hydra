@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.5.0](https://github.com/ExodusMovement/exodus/compare/@exodus/pofile@3.4.0...@exodus/pofile@3.5.0) (2026-11-30)
+
+### Features
+
+- **i18n:** keep the po header when extraction rewrites a catalog ([#50225](https://github.com/ExodusMovement/exodus/issues/50225)) ([b708ef6](https://github.com/ExodusMovement/exodus/commit/b708ef684e28116b16e21658023afb6275b8b0ba))
+
 ## [3.4.0](https://github.com/ExodusMovement/exodus/compare/@exodus/pofile@3.3.3...@exodus/pofile@3.4.0) (2026-09-09)
 
 ### Features

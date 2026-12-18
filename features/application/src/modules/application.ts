@@ -276,8 +276,6 @@ export class Application extends EventEmitter {
       },
     })
 
-    await this.#flagsStorage.set(RESTORE_FLAG, true)
-
     await this.#applicationStarted
 
     const walletExists = await this.#wallet.exists()
@@ -289,6 +287,8 @@ export class Application extends EventEmitter {
     }
 
     await this.fire(Hook.PreImport, { backupType, walletExists, forgotPassphrase })
+
+    await this.#flagsStorage.set(RESTORE_FLAG, true)
 
     const importResult = await this.#wallet.import(wallet)
     const importParams = {

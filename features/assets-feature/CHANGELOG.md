@@ -3,6 +3,31 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [10.0.2](https://github.com/ExodusMovement/exodus/compare/@exodus/assets-feature@10.0.1...@exodus/assets-feature@10.0.2) (2026-12-07)
+
+### Performance Improvements
+
+- **assets-feature:** index batch token lookups ([#50855](https://github.com/ExodusMovement/exodus/issues/50855)) ([9e750d3](https://github.com/ExodusMovement/exodus/commit/9e750d394f98986100cbebceec1062eb079f16fa))
+- **assets-feature:** reduce combined asset startup work ([#50856](https://github.com/ExodusMovement/exodus/issues/50856)) ([a9b589b](https://github.com/ExodusMovement/exodus/commit/a9b589bee77984fa97249055bfa68b8d4ebb4055))
+
+## [10.0.1](https://github.com/ExodusMovement/exodus/compare/@exodus/assets-feature@10.0.0...@exodus/assets-feature@10.0.1) (2026-12-02)
+
+### Performance Improvements
+
+- **assets-feature:** avoid Reselect wrappers on O(1) asset selectors ([#50491](https://github.com/ExodusMovement/exodus/issues/50491)) ([d64108f](https://github.com/ExodusMovement/exodus/commit/d64108f20b64d5face15d2f26ea432ac2cbcee8e))
+
+## [10.0.0](https://github.com/ExodusMovement/exodus/compare/@exodus/assets-feature@9.7.2...@exodus/assets-feature@10.0.0) (2026-11-19)
+
+### Features
+
+- **assets-feature:** remove static combined assets ([#48565](https://github.com/ExodusMovement/exodus/issues/48565)) ([2a209a7](https://github.com/ExodusMovement/exodus/commit/2a209a710a5a8ea523194c052879d63354cb1a93))
+
+## [9.7.2](https://github.com/ExodusMovement/exodus/compare/@exodus/assets-feature@9.7.1...@exodus/assets-feature@9.7.2) (2026-11-18)
+
+### Performance Improvements
+
+- **assets-feature:** index dynamic groups once per token batch ([#49532](https://github.com/ExodusMovement/exodus/issues/49532)) ([bfd6841](https://github.com/ExodusMovement/exodus/commit/bfd684109829445f5d4902a1b85deaff1a7a8dd6))
+
 ## [9.7.1](https://github.com/ExodusMovement/exodus/compare/@exodus/assets-feature@9.7.0...@exodus/assets-feature@9.7.1) (2026-11-10)
 
 **Note:** Version bump only for package @exodus/assets-feature

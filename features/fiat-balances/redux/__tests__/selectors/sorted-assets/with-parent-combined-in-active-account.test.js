@@ -1,7 +1,7 @@
 import { assetsListToObject, connectAssets } from '@exodus/assets'
 import _assets from '@exodus/assets-base'
+import { combinedAssetsList as _combinedAssets } from '@exodus/assets-test-meta'
 import { pick } from '@exodus/basic-utils'
-import _combinedAssets from '@exodus/combined-assets-meta'
 
 import { createFiatNumberUnit, setup } from '../../utils.js'
 

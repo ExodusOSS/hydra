@@ -7,7 +7,7 @@ export const disabledPurposesDefaultConfig = {
 }
 
 export const assetsModuleDefaultConfig = {
-  useDynamicCombinedAssets: false,
+  useDynamicCombinedAssets: true,
   dynamicCombinedAssetOverrides: Object.create(null),
 }
 

@@ -58,4 +58,17 @@ describe('waitUntil effect', () => {
     await expect(start()).rejects.toThrow(/rejected by timeout/)
     expect(unsubscribe).toHaveBeenCalled()
   })
+
+  test('waitUntil rejects when predicate throws', async () => {
+    const promise = waitUntil({
+      atom: identityAtom,
+      predicate: () => {
+        throw new Error('predicate failed')
+      },
+      rejectAfter: 1000,
+    })
+
+    await expect(promise).rejects.toThrow('predicate failed')
+    expect(unsubscribe).toHaveBeenCalled()
+  })
 })

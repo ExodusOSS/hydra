@@ -29,6 +29,7 @@ describe('bio-auth (ios)', () => {
     report = reportDefinition.factory({ errorsAtom })
     authEnabled = true
     auth = {
+      getDeviceAuthPasscodeTrigger: jest.fn(async () => true),
       getBioAuthTrigger: jest.fn(async () => true),
       disableBioAuth: async () => {
         authEnabled = false
@@ -36,6 +37,43 @@ describe('bio-auth (ios)', () => {
       refreshDeviceAuth: jest.fn(async () => {}),
     }
     bioAuth = bioAuthDefinition.factory({ auth, errorTracking })
+  })
+
+  describe('authenticatePasscode', () => {
+    test('authenticates with the passcode trigger alone', async () => {
+      await expect(bioAuth.authenticatePasscode()).resolves.toBe(true)
+      expect(auth.getBioAuthTrigger).not.toHaveBeenCalled()
+    })
+
+    test.each(['-128', -128])('returns false on cancellation (%s)', async (code) => {
+      auth.getDeviceAuthPasscodeTrigger.mockRejectedValue({ code })
+      await expect(bioAuth.authenticatePasscode()).resolves.toBe(false)
+      expect(await report.export()).toEqual({ errors: [] })
+      expect(authEnabled).toBe(true)
+    })
+
+    test.each([undefined, false])(
+      'keeps Device Lock on when the trigger reads %s',
+      async (value) => {
+        auth.getDeviceAuthPasscodeTrigger.mockResolvedValue(value)
+        await expect(bioAuth.authenticatePasscode()).rejects.toBeInstanceOf(
+          DeviceAuthenticationFailedError
+        )
+        expect(authEnabled).toBe(true)
+        const { errors } = await report.export()
+        expect(errors).toHaveLength(1)
+      }
+    )
+
+    test('tracks a sanitized failure when the passcode read fails', async () => {
+      auth.getDeviceAuthPasscodeTrigger.mockRejectedValue({ code: '-25308', message: 'private' })
+      await expect(bioAuth.authenticatePasscode()).rejects.toThrow(
+        'interaction not allowed (-25308)'
+      )
+      const serialized = JSON.stringify(await report.export())
+      expect(serialized).toContain('interaction not allowed (-25308)')
+      expect(serialized).not.toContain('private')
+    })
   })
 
   describe('authenticate', () => {

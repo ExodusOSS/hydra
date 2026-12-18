@@ -1,8 +1,7 @@
-import { BUY_ORDER } from '@exodus/fiat-ramp/redux/__tests__/fixture.js'
 import { FiatOrderSet, Tx } from '@exodus/models'
 import { NFTS_NETWORK_TO_ASSET_NAME } from '@exodus/nfts/constants/index.js'
 
-import { setup } from '../utils.js'
+import { BUY_ORDER, setup } from '../utils.js'
 
 describe('createFullActivity', () => {
   test('should return empty array of activities in wallet', () => {

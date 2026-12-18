@@ -65,6 +65,8 @@ class FiatBalances {
   // #balances.byAssetSource: Object,
   // #balances.byBaseAssetSource: Object,
   #subscriptions = []
+  #pendingUpdate = Promise.resolve()
+  #needsRecompute = true
 
   constructor({
     assetsAtom,
@@ -86,14 +88,25 @@ class FiatBalances {
     })
   }
 
+  #enqueueUpdate = (update) => {
+    // Rates and balances are observed on separate atoms, each with its own queue.
+    const pending = this.#pendingUpdate.then(update)
+    // Keep processing updates if an observer reports a failure.
+    this.#pendingUpdate = pending.catch(() => {})
+    return pending
+  }
+
   load = () => {
     this.#subscriptions.push(
-      this.#inputAtom.observe(({ currency, rates }) => {
-        this.#fiatCurrency = currency
-        this.#cachedRates = rates
-        this.#maybeRecompute()
-      }),
-      this.#balancesAtom.observe(this.#setBalances)
+      this.#inputAtom.observe(({ currency, rates }) =>
+        this.#enqueueUpdate(() => {
+          this.#fiatCurrency = currency
+          this.#cachedRates = rates
+          this.#needsRecompute = true
+          if (this.#isReady()) return this.#recompute()
+        })
+      ),
+      this.#balancesAtom.observe((update) => this.#enqueueUpdate(() => this.#setBalances(update)))
     )
   }
 
@@ -124,10 +137,6 @@ class FiatBalances {
     if (fiatRate === 0) return fiatCurrency.ZERO
 
     return fiatCurrency.defaultUnit(value.mul(fiatRate).toDefaultNumber())
-  }
-
-  #maybeRecompute = () => {
-    if (this.#isReady()) void this.#recompute()
   }
 
   #recompute = async () => {
@@ -206,16 +215,18 @@ class FiatBalances {
     }
 
     this.#recomputeWalletTotals()
+    this.#needsRecompute = false
   }
 
   #setBalances = async ({ balances, changes }) => {
     const needsRecompute =
-      !this.#balances.byWalletAccount ||
+      this.#needsRecompute ||
       !changes ||
       // adding/removing walletAccounts is fairly rare, recompute to reduce code complexity
       (this.#latestAssetBalances && !areKeysSame(this.#latestAssetBalances, balances))
 
     this.#latestAssetBalances = balances
+    this.#needsRecompute = true
     if (!this.#isReady()) return
 
     if (needsRecompute) return this.#recompute()
@@ -284,9 +295,8 @@ class FiatBalances {
       )
     })
 
-    if (!needsFlush) return
-
-    this.#recomputeWalletTotals()
+    if (needsFlush) this.#recomputeWalletTotals()
+    this.#needsRecompute = false
   }
 
   #recomputeWalletTotals = () => {

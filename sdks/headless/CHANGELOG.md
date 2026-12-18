@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.0.0-rc.106](https://github.com/ExodusMovement/exodus/compare/@exodus/headless@5.0.0-rc.105...@exodus/headless@5.0.0-rc.106) (2026-11-21)
+
+**Note:** Version bump only for package @exodus/headless
+
 ## [5.0.0-rc.105](https://github.com/ExodusMovement/exodus/compare/@exodus/headless@5.0.0-rc.104...@exodus/headless@5.0.0-rc.105) (2026-11-09)
 
 ### Features

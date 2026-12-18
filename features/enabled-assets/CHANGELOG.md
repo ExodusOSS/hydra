@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [10.12.2](https://github.com/ExodusMovement/exodus/compare/@exodus/enabled-assets@10.12.1...@exodus/enabled-assets@10.12.2) (2026-11-23)
+
+### Performance Improvements
+
+- reuse enabled and per-account asset selections across observers ([#49533](https://github.com/ExodusMovement/exodus/issues/49533)) ([c535d56](https://github.com/ExodusMovement/exodus/commit/c535d56c83dfdd4ba8dc1b279b8861f4e12b0bee))
+
+## [10.12.1](https://github.com/ExodusMovement/exodus/compare/@exodus/enabled-assets@10.12.0...@exodus/enabled-assets@10.12.1) (2026-11-18)
+
+### Performance Improvements
+
+- **enabled-assets:** reuse enabled assets object when unchanged ([#49531](https://github.com/ExodusMovement/exodus/issues/49531)) ([1655d16](https://github.com/ExodusMovement/exodus/commit/1655d1631743311eac288487f5cdca46f3356e83))
+
 ## [10.12.0](https://github.com/ExodusMovement/exodus/compare/@exodus/enabled-assets@10.11.1...@exodus/enabled-assets@10.12.0) (2026-11-08)
 
 ### Features

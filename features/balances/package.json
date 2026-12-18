@@ -1,16 +1,18 @@
 {
   "name": "@exodus/balances",
-  "version": "13.16.1",
+  "version": "13.17.5",
   "description": "Tracks crypto balances across enabled wallet accounts.",
   "author": "Exodus Movement, Inc.",
   "license": "MIT",
   "scripts": {
-    "test": "pnpm exec exodus-test --jest",
-    "typecheck": "pnpm exec tsc -p tsconfig.json --noEmit",
+    "test": "pnpm run build && pnpm exec exodus-test --jest",
+    "typecheck": "pnpm run build && pnpm exec tsc -p tsconfig.json --noEmit",
     "lint": "pnpm exec eslint -c ../../eslint.config.mjs",
     "lint:fix": "pnpm run lint --fix",
     "format": "pnpm exec prettier --write \"**/*.{json,md,yaml}\" --log-level warn",
-    "format:check": "pnpm exec prettier --check \"**/*.{json,md,yaml}\" --log-level warn"
+    "format:check": "pnpm exec prettier --check \"**/*.{json,md,yaml}\" --log-level warn",
+    "build": "pnpm exec tsc -p tsconfig.build.json",
+    "prepublishOnly": "pnpm -w run build --scope @exodus/balances"
   },
   "type": "module",
   "main": "index.js",
@@ -20,13 +22,14 @@
     "atoms",
     "default-config.js",
     "index.d.ts",
-    "tsconfig.json",
     "report",
     "plugins",
     "redux",
     "README.md",
     "CHANGELOG.md",
-    "!**/__tests__/**"
+    "!**/__tests__/**",
+    "lib",
+    "default-config.d.ts"
   ],
   "repository": {
     "type": "git",
@@ -51,7 +54,8 @@
     "@exodus/zod": "^3.24.4",
     "lodash": "^4.17.21",
     "make-concurrent": "^4.0.0",
-    "reselect": "^3.0.1"
+    "reselect": "^3.0.1",
+    "@exodus/storage-interface": "workspace:^"
   },
   "peerDependencies": {
     "@exodus/blockchain-metadata": "^17.0.0"
@@ -63,10 +67,12 @@
     "@exodus/available-assets": "workspace:^",
     "@exodus/bitcoin-meta": "^2.0.0",
     "@exodus/blockchain-metadata": "workspace:^",
+    "@exodus/dependency-types": "workspace:^",
     "@exodus/ethereum-meta": "^2.0.0",
     "@exodus/fee-data-monitors": "workspace:^",
     "@exodus/storage-memory": "workspace:^",
     "@exodus/wallet-accounts": "workspace:^",
+    "@types/lodash": "^4.17.0",
     "events": "^3.3.0",
     "redux": "^4.2.1"
   },

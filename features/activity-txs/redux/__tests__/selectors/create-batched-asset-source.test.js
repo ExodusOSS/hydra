@@ -163,5 +163,24 @@ describe('createBatchedAssetSourceSelector', () => {
         version: 1,
       },
     ])
+
+    const beforeBatch = {
+      ...fixtures.ethereum[2],
+      txId: 'tx-id-before-batch',
+      date: '2019-07-22T12:00:00.000Z',
+    }
+    handleEvent('activityTxs', {
+      exodus_0: { ethereum: [beforeBatch, ...fixtures.ethereum].map((tx) => Tx.fromJSON(tx)) },
+    })
+    const selectWithPrefix = selectors.activityTxs.createBatchedAssetSourceSelector({
+      walletAccount: 'exodus_0',
+      assetName: 'ethereum',
+    })
+
+    expect(selectWithPrefix(store.getState()).map(({ txId }) => txId)).toEqual([
+      'tx-id-before-batch',
+      'tx-id-3',
+      'tx-id-1',
+    ])
   })
 })

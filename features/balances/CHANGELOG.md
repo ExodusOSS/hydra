@@ -3,6 +3,42 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [13.17.5](https://github.com/ExodusMovement/exodus/compare/@exodus/balances@13.17.4...@exodus/balances@13.17.5) (2026-11-23)
+
+### Performance Improvements
+
+- **balances:** copy only touched balances on flush ([#49534](https://github.com/ExodusMovement/exodus/issues/49534)) ([aea55a5](https://github.com/ExodusMovement/exodus/commit/aea55a53eaf6493618b7d015906c9133105585dd))
+
+## [13.17.4](https://github.com/ExodusMovement/exodus/compare/@exodus/balances@13.17.3...@exodus/balances@13.17.4) (2026-11-18)
+
+### Performance Improvements
+
+- **balances:** keep untouched asset balances in redux state ([#49528](https://github.com/ExodusMovement/exodus/issues/49528)) ([133260d](https://github.com/ExodusMovement/exodus/commit/133260dd2989f7087c65f24dcd4f790296946a66))
+
+## [13.17.3](https://github.com/ExodusMovement/exodus/compare/@exodus/balances@13.17.2...@exodus/balances@13.17.3) (2026-11-13)
+
+### Bug Fixes
+
+- **balances:** keep lodash types out of production dependencies ([#49264](https://github.com/ExodusMovement/exodus/issues/49264)) ([8bf3de5](https://github.com/ExodusMovement/exodus/commit/8bf3de547b3cc1ffacdff719b8d3f4e8e4933942))
+
+## [13.17.2](https://github.com/ExodusMovement/exodus/compare/@exodus/balances@13.17.1...@exodus/balances@13.17.2) (2026-11-13)
+
+### Bug Fixes
+
+- **balances:** isolate newly available asset calculations ([#49255](https://github.com/ExodusMovement/exodus/issues/49255)) ([73c11c0](https://github.com/ExodusMovement/exodus/commit/73c11c0b68a65ebf09b8a5b735dccd2669073587))
+
+## [13.17.1](https://github.com/ExodusMovement/exodus/compare/@exodus/balances@13.17.0...@exodus/balances@13.17.1) (2026-11-13)
+
+### Performance Improvements
+
+- **balances:** avoid duplicate calculations during full refresh ([#48885](https://github.com/ExodusMovement/exodus/issues/48885)) ([ccc06c6](https://github.com/ExodusMovement/exodus/commit/ccc06c6ab0c9d245a39016ecd7a99c7325dff323))
+
+## [13.17.0](https://github.com/ExodusMovement/exodus/compare/@exodus/balances@13.16.1...@exodus/balances@13.17.0) (2026-11-13)
+
+### Features
+
+- **balances:** migrate to TypeScript ([#48879](https://github.com/ExodusMovement/exodus/issues/48879)) ([6f6294b](https://github.com/ExodusMovement/exodus/commit/6f6294bb458c26ba5e59d1cc9125ab39ce7a909e))
+
 ## [13.16.1](https://github.com/ExodusMovement/exodus/compare/@exodus/balances@13.16.0...@exodus/balances@13.16.1) (2026-10-09)
 
 **Note:** Version bump only for package @exodus/balances

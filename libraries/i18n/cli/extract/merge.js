@@ -33,8 +33,8 @@ const filterDuplicateEntries = (entries) => {
 
 const mergeLocale = (entries, locale, fileManager) => {
   const localePath = locale.file
-  const currentEntries = fileManager.read(localePath).entries
-  const filteredEntries = filterDuplicateEntries(currentEntries)
+  const currentFile = fileManager.read(localePath)
+  const filteredEntries = filterDuplicateEntries(currentFile.entries)
 
   const newEntriesMap = Object.fromEntries(
     entries.map(({ id, context }) => {
@@ -43,7 +43,7 @@ const mergeLocale = (entries, locale, fileManager) => {
     })
   )
 
-  const newPoFile = create()
+  const newPoFile = create({ header: currentFile.header })
 
   filteredEntries.forEach(({ id, uniqueId, value, comments, context }) => {
     if (!newEntriesMap[uniqueId]) return

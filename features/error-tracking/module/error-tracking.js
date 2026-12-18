@@ -10,7 +10,14 @@ const createErrorTracking = ({
   config,
   logger,
 }) => {
-  const track = async ({ error, context, namespace, silent = true, timeout = 5000 }) => {
+  const track = async ({
+    error,
+    context,
+    namespace,
+    silent = true,
+    timeout = 5000,
+    remote = true,
+  }) => {
     const onError = (err) => {
       logger.error(err)
       if (!silent) throw err
@@ -46,11 +53,12 @@ const createErrorTracking = ({
       }
     })
 
-    const remotePromise = remoteErrorTracking
-      ? remoteErrorTrackingEnabledAtom
-          .get()
-          .then((enabled) => enabled && remoteErrorTracking.track({ error, context }))
-      : Promise.resolve()
+    const remotePromise =
+      remote && remoteErrorTracking
+        ? remoteErrorTrackingEnabledAtom
+            .get()
+            .then((enabled) => enabled && remoteErrorTracking.track({ error, context }))
+        : Promise.resolve()
 
     let timeoutId
     const timeoutPromise = new Promise((resolve, reject) => {

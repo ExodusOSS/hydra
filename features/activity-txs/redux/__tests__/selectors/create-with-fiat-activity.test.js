@@ -1,7 +1,6 @@
-import { BUY_ORDER, SELL_ORDER } from '@exodus/fiat-ramp/redux/__tests__/fixture.js'
 import { FIAT_ORDER, FiatOrderSet, Tx } from '@exodus/models'
 
-import { setup } from '../utils.js'
+import { BUY_ORDER, SELL_ORDER, setup } from '../utils.js'
 
 const { MOONPAY_ORDER_STATUS, ORDER_STATUS, RAMP_ORDER_STATUS } = FIAT_ORDER
 
@@ -601,5 +600,100 @@ describe('createWithFiatActivity', () => {
       'bitcoin.fiat-order-without-tx.sell-order-a',
       'bitcoin.fiat-order-without-tx.sell-order-b',
     ])
+  })
+
+  test('should give each fiat order of a batched payout its own amount', () => {
+    const { store, selectors, handleEvent, assets } = setup()
+    const txId = 'batched-payout-tx'
+    const makeBatchedBuyOrder = ({ orderId, amountBtc }) => ({
+      ...makeBtcOrder({
+        assets,
+        orderType: 'buy',
+        status: RAMP_ORDER_STATUS.released,
+        amountBtc,
+        orderId,
+      }),
+      txId,
+    })
+
+    handleEvent(
+      'fiatOrders',
+      FiatOrderSet.fromArray([
+        makeBatchedBuyOrder({ orderId: 'first-order', amountBtc: '0.02401868' }),
+        makeBatchedBuyOrder({ orderId: 'second-order', amountBtc: '0.02399868' }),
+      ])
+    )
+    const tx = makeBtcTx({ assets, txId, coinAmount: '0.04801736 BTC', confirmations: 3 })
+    handleEvent('activityTxs', { exodus_0: { bitcoin: [tx] } })
+
+    const result = runBitcoinSelector({ store, selectors })
+
+    const amountsByOrderId = Object.fromEntries(
+      result.map((row) => [
+        row.fiatOrder.orderId,
+        row.displayAmount.toDefaultString({ unit: true }),
+      ])
+    )
+    expect(amountsByOrderId).toEqual({
+      'first-order': '0.02401868 BTC',
+      'second-order': '0.02399868 BTC',
+    })
+  })
+
+  test('should keep the tx amount for a single fiat order', () => {
+    const { store, selectors, handleEvent, assets } = setup()
+    const txId = 'single-payout-tx'
+
+    handleEvent(
+      'fiatOrders',
+      FiatOrderSet.fromArray([
+        {
+          ...makeBtcOrder({
+            assets,
+            orderType: 'buy',
+            status: RAMP_ORDER_STATUS.released,
+            amountBtc: '0.4999',
+            orderId: 'single-order',
+          }),
+          txId,
+        },
+      ])
+    )
+    handleEvent('activityTxs', {
+      exodus_0: { bitcoin: [makeBtcTx({ assets, txId, coinAmount: '0.5 BTC', confirmations: 3 })] },
+    })
+
+    const result = runBitcoinSelector({ store, selectors })
+
+    expect(result).toHaveLength(1)
+    expect(result[0].fiatOrder.orderId).toEqual('single-order')
+    expect(result[0]).not.toHaveProperty('displayAmount')
+  })
+
+  test('should keep the tx amount when batched fiat orders are for another asset', () => {
+    const { store, selectors, handleEvent, assets } = setup()
+    const txId = 'shared-tx'
+    const makeEthBuyOrder = (orderId) => ({
+      ...BUY_ORDER,
+      orderId,
+      txId,
+      toAsset: 'ethereum',
+      toAmount: assets.ethereum.currency.defaultUnit('0.5'),
+    })
+
+    handleEvent(
+      'fiatOrders',
+      FiatOrderSet.fromArray([makeEthBuyOrder('first-order'), makeEthBuyOrder('second-order')])
+    )
+    handleEvent('activityTxs', {
+      exodus_0: { bitcoin: [makeBtcTx({ assets, txId, coinAmount: '1 BTC', confirmations: 3 })] },
+    })
+
+    const result = runBitcoinSelector({ store, selectors })
+
+    expect(result).toHaveLength(2)
+    for (const row of result) {
+      expect(row).not.toHaveProperty('displayAmount')
+    }
   })
 })

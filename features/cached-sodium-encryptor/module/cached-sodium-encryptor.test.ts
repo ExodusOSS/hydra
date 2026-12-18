@@ -2,6 +2,7 @@ import type { Mock, TestContext } from 'node:test'
 import { beforeEach, describe, mock, test } from 'node:test'
 
 import { randomBytes } from '@exodus/crypto/randomBytes'
+import * as sodium from '@exodus/crypto/sodium-compat'
 import KeyIdentifier from '@exodus/key-identifier'
 import { EXODUS_KEY_IDS } from '@exodus/key-ids'
 import type { ZodError } from '@exodus/zod'
@@ -105,6 +106,33 @@ describe('CachedSodiumEncryptor', () => {
     })
 
     t.assert.ok(Buffer.compare(decrypted, data) === 0)
+  })
+
+  test('accepts Uint8Array payloads and keys', async (t: TestContext) => {
+    const data = new Uint8Array([1, 2, 3, 4, 5])
+
+    const encrypted = await cachedSodiumEncryptor.encryptSecretBox({
+      seedId,
+      keyId,
+      data,
+      deriveSecret: true,
+    })
+    const decrypted = await cachedSodiumEncryptor.decryptSecretBox({
+      seedId,
+      keyId,
+      data: new Uint8Array(encrypted),
+      deriveSecret: true,
+    })
+    t.assert.deepEqual(new Uint8Array(decrypted), data)
+
+    const recipient = await sodium.getSodiumKeysFromSeed(randomBytes(32))
+    const boxed = await cachedSodiumEncryptor.encryptBox({
+      seedId,
+      keyId,
+      data,
+      toPublicKey: new Uint8Array(recipient.box.publicKey),
+    })
+    t.assert.ok(boxed instanceof Buffer)
   })
 
   describe('param validation', () => {

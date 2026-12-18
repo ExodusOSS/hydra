@@ -259,6 +259,39 @@ describe('pofile', () => {
       expect(reparsed.context).toBe('stake.button')
       expect(reparsed.id).toBe('Stake {asset.displayTicker}')
     })
+
+    test.each([
+      [
+        'a wrapped machine-translation header',
+        [
+          '#, fuzzy',
+          'msgid ""',
+          'msgstr ""',
+          '"Project-Id-Version: PACKAGE VERSION\\n"',
+          '"PO-Revision-Date: 2026-11-19 19:02+0000\\n"',
+          '"Last-Translator: \\"Amazon Translate (placeholder-safe)\\" <noreply-mt-aws-"',
+          '"protected@weblate.org>\\n"',
+          '"Language: de\\n"',
+          '"Content-Transfer-Encoding: ENCODING\\n"',
+        ],
+      ],
+      [
+        'a one-line Weblate header',
+        [
+          'msgid ""',
+          'msgstr ""',
+          '"PO-Revision-Date: 2026-11-21 10:15+0000\\n"',
+          '"Last-Translator: Translator <translator@example.com>\\n"',
+          '"Language-Team: German <https://weblate.example.com/projects/exodus/mobile/de/>\\n"',
+          '"Language: de\\n"',
+          '"Content-Transfer-Encoding: 8bit\\n"',
+        ],
+      ],
+    ])('keeps %s byte for byte', (_name, headerLines) => {
+      const source = [...headerLines, '', 'msgid "Live"', 'msgstr "Lebendig"'].join('\n')
+
+      expect(pofile.parse(source).toString()).toBe(source)
+    })
   })
 
   describe('regressions', () => {
@@ -311,21 +344,14 @@ describe('pofile', () => {
       )
     })
 
-    test('a header with leading translator comments and flags is still dropped', () => {
-      const source = [
-        '# Translators:',
-        '#, fuzzy',
-        'msgid ""',
-        'msgstr ""',
-        '"Language: de\\n"',
-        '',
-        'msgid "Live"',
-        'msgstr "Lebendig"',
-      ].join('\n')
+    test('a header with leading translator comments and flags is kept out of entries', () => {
+      const header = ['# Translators:', '#, fuzzy', 'msgid ""', 'msgstr ""', '"Language: de\\n"']
+      const source = [...header, '', 'msgid "Live"', 'msgstr "Lebendig"'].join('\n')
 
       const file = pofile.parse(source)
       expect(file.entries).toHaveLength(1)
       expect(file.entries[0].id).toBe('Live')
+      expect(file.header).toBe(header.join('\n'))
     })
 
     test('a name without a following quoted string fails fast', () => {

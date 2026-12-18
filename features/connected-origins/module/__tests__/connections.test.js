@@ -21,6 +21,7 @@ describe('connected origins module', async () => {
   let connectedOrigins
   let activeWalletAccountAtom
   let enabledWalletAccountsAtom
+  let failingAddressLookups
 
   const seed = await mnemonicToSeed({
     mnemonic: 'test memory fury language physical wonder dog valid smart edge decrease mirror',
@@ -48,9 +49,11 @@ describe('connected origins module', async () => {
       getBuildMetadata: () => ({}),
     })
 
+    failingAddressLookups = new Set()
     const assetSources = {
       getSupportedPurposes: async () => [44],
-      isSupported: async () => true,
+      isSupported: async ({ walletAccount, assetName }) =>
+        !failingAddressLookups.has(`${walletAccount}:${assetName}`),
     }
 
     const assets = { solana, ethereum, optimism: solana }
@@ -78,6 +81,7 @@ describe('connected origins module', async () => {
       connectedAccountsAtom,
       addressProvider,
       enabledWalletAccountsAtom,
+      logger: { debug: jest.fn() },
     })
   })
 
@@ -146,6 +150,80 @@ describe('connected origins module', async () => {
         addresses: {
           ethereum: '0x1Dc234Aa1c77e3AA781BB2DdF2099489053E11B2',
           solana: '4orUhPn6CRzVcgq5DHfAVt2odiZpPjNy7wNQPYMT4bF1',
+        },
+      },
+    })
+  })
+
+  test('keeps the other addresses when one address lookup fails', async () => {
+    failingAddressLookups.add('exodus_1:ethereum')
+
+    await connectedOrigins.add({
+      origin: 'exodus.com',
+      name: 'Exodus',
+      icon: 'exodus_icon',
+      connectedAssetName: 'solana',
+      assetNames: ['solana', 'ethereum'],
+      trusted: true,
+    })
+
+    await expect(connectedOriginsAtom.get()).resolves.toMatchObject([{ origin: 'exodus.com' }])
+    await expect(connectedAccountsAtom.get()).resolves.toEqual({
+      exodus_0: {
+        addresses: {
+          ethereum: '0xbf41610c6D5e6E1DF97f37249D118Cc6FC47d407',
+          solana: 'ASwcbiBuegaMrNUuXeN5WDYKoRuDXxMRt5DdStjvdSro',
+        },
+      },
+      exodus_1: {
+        addresses: {
+          solana: '4orUhPn6CRzVcgq5DHfAVt2odiZpPjNy7wNQPYMT4bF1',
+        },
+      },
+    })
+  })
+
+  test('fills in an address that failed earlier on the next connected accounts update', async () => {
+    await connectedOrigins.add({
+      origin: 'exodus.com',
+      name: 'Exodus',
+      icon: 'exodus_icon',
+      connectedAssetName: 'solana',
+      assetNames: ['solana'],
+      trusted: true,
+    })
+
+    failingAddressLookups.add('exodus_2:solana')
+    await enabledWalletAccountsAtom.set((current) => ({
+      ...current,
+      exodus_2: WalletAccount.defaultWith({ index: 2, name: 'Exodus 2', seedId }),
+    }))
+
+    await connectedOrigins.updateConnectedAccounts()
+
+    await expect(connectedAccountsAtom.get()).resolves.toEqual({
+      exodus_0: {
+        addresses: {
+          solana: 'ASwcbiBuegaMrNUuXeN5WDYKoRuDXxMRt5DdStjvdSro',
+        },
+      },
+      exodus_1: {
+        addresses: {
+          solana: '4orUhPn6CRzVcgq5DHfAVt2odiZpPjNy7wNQPYMT4bF1',
+        },
+      },
+      exodus_2: {
+        addresses: {},
+      },
+    })
+
+    failingAddressLookups.delete('exodus_2:solana')
+    await connectedOrigins.updateConnectedAccounts()
+
+    await expect(connectedAccountsAtom.get()).resolves.toMatchObject({
+      exodus_2: {
+        addresses: {
+          solana: '6MGVoPUB4VGF1rQwxG83icg6AFwUPXuKY1xwC4qxyYy2',
         },
       },
     })

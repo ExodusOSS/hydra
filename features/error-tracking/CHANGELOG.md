@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.7.0](https://github.com/ExodusMovement/exodus/compare/@exodus/error-tracking@3.6.1...@exodus/error-tracking@3.7.0) (2026-11-26)
+
+### Features
+
+- **error-tracking:** let a caller keep an error out of remote tracking ([#49944](https://github.com/ExodusMovement/exodus/issues/49944)) ([369be3a](https://github.com/ExodusMovement/exodus/commit/369be3a6c1d0b51b2fd50b1b4ed491c2b8ea61e1))
+
 ## [3.6.1](https://github.com/ExodusMovement/exodus/compare/@exodus/error-tracking@3.6.0...@exodus/error-tracking@3.6.1) (2026-10-09)
 
 **Note:** Version bump only for package @exodus/error-tracking

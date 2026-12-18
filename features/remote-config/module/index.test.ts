@@ -1,8 +1,10 @@
 import type { Atom } from '@exodus/atoms'
 import { createInMemoryAtom } from '@exodus/atoms'
+import { SynchronizedTime } from '@exodus/basic-utils'
 import errorTracking, { type ErrorsAtom, type ErrorTrackingModule } from '@exodus/error-tracking'
 import type { Logger } from '@exodus/logger'
 import lodash from 'lodash'
+import ms from 'ms'
 
 import type { Fetch, Freeze, RemoteConfigData } from '../types/index.js'
 import generateRemoteConfigUrl from './generate-remote-config-url.js'
@@ -78,6 +80,60 @@ describe('createRemoteConfig', () => {
 
   const expectedValue = { servers: ['https://nf.a.exodus.io'] }
 
+  describe('startup readiness', () => {
+    beforeEach(() => {
+      jest.useFakeTimers()
+      remoteConfig = createRemoteConfig({
+        errorTracking,
+        freeze,
+        logger,
+        fetch,
+        config: { remoteConfigUrl },
+        getBuildMetadata,
+        remoteConfigAtom,
+      })
+    })
+
+    afterEach(() => jest.useRealTimers())
+
+    it('releases all waiters as soon as the first fetch succeeds', async () => {
+      const first = remoteConfig.whenReady()
+      const second = remoteConfig.whenReady()
+      await remoteConfig.update()
+      await Promise.all([first, second, remoteConfig.whenReady()])
+    })
+
+    it('waits through a cached read and releases on failure without stopping retries', async () => {
+      await remoteConfigAtom.set({ config: { enabled: true } })
+      ;(fetch as jest.Mock).mockRejectedValueOnce(new Error('offline'))
+      const ready = jest.fn()
+      void remoteConfig.whenReady().then(ready)
+      await jest.advanceTimersByTimeAsync(1)
+      expect(ready).not.toHaveBeenCalled()
+
+      await remoteConfig.update()
+      await jest.advanceTimersByTimeAsync(1)
+      expect(ready).toHaveBeenCalledTimes(1)
+      await expect(remoteConfigAtom.get()).resolves.toEqual({ config: { enabled: true } })
+
+      config = { enabled: false }
+      await remoteConfig.update()
+      await expect(remoteConfig.getAll()).resolves.toEqual(config)
+      await remoteConfig.whenReady()
+    })
+
+    it('shares one deadline across callers when the first fetch stalls', async () => {
+      ;(fetch as jest.Mock).mockReturnValue(new Promise(() => {}))
+      void remoteConfig.update()
+      const ready = remoteConfig.whenReady()
+      await jest.advanceTimersByTimeAsync(ms('4s'))
+      const later = remoteConfig.whenReady()
+      await jest.advanceTimersByTimeAsync(ms('1s'))
+      await Promise.all([ready, later])
+      await remoteConfig.whenReady()
+    })
+  })
+
   it('should get value for single key', (done) => {
     config = sampleConfig
 
@@ -119,7 +175,7 @@ describe('createRemoteConfig', () => {
     })
 
     void remoteConfig.load()
-    await remoteConfig.getAll()
+    await remoteConfig.whenReady()
 
     const state = await remoteConfigAtom.get()
     expect(state).toEqual({
@@ -174,6 +230,66 @@ describe('createRemoteConfig', () => {
     void remoteConfig.getAll().then((config) => {
       expect(config).toEqual(sampleConfig)
       done()
+    })
+  })
+
+  describe('request timeout', () => {
+    beforeEach(() => {
+      jest.useFakeTimers()
+      remoteConfig = createRemoteConfig({
+        errorTracking,
+        freeze,
+        logger,
+        fetch,
+        config: { remoteConfigUrl },
+        getBuildMetadata,
+        remoteConfigAtom,
+      })
+    })
+
+    afterEach(() => {
+      remoteConfig.stop()
+      jest.restoreAllMocks()
+      jest.useRealTimers()
+    })
+
+    it('retries a stalled fetch and ignores its late response', async () => {
+      let finish!: (response: Response) => void
+      const stalled = new Promise<Response>((resolve) => {
+        finish = resolve
+      })
+      ;(fetch as jest.Mock).mockReturnValueOnce(stalled)
+      config = { enabled: false }
+      void remoteConfig.load()
+
+      await jest.advanceTimersByTimeAsync(ms('20s'))
+      await expect(remoteConfigAtom.get()).resolves.toMatchObject({ config })
+      expect((fetch as jest.Mock).mock.calls[0][1].signal.aborted).toBe(true)
+
+      const updateClock = jest.spyOn(SynchronizedTime, 'update')
+      finish(
+        Response.json({ data: { enabled: true } }, { headers: { Date: new Date(0).toUTCString() } })
+      )
+      await jest.advanceTimersByTimeAsync(1)
+      expect(updateClock).not.toHaveBeenCalled()
+      await expect(remoteConfigAtom.get()).resolves.toMatchObject({ config })
+    })
+
+    it('bounds requests that ignore abort and retries when one settles', async () => {
+      let finish!: (response: Response) => void
+      const stalled = new Promise<Response>((resolve) => {
+        finish = resolve
+      })
+      ;(fetch as jest.Mock).mockReturnValueOnce(stalled).mockReturnValueOnce(new Promise(() => {}))
+      config = { enabled: true }
+      void remoteConfig.load()
+
+      await jest.advanceTimersByTimeAsync(ms('1m'))
+      expect(fetch).toHaveBeenCalledTimes(2)
+
+      finish(Response.json({ data: { enabled: false } }))
+      await jest.advanceTimersByTimeAsync(ms('5s'))
+      await expect(remoteConfigAtom.get()).resolves.toMatchObject({ config })
     })
   })
 

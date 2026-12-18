@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.6.1](https://github.com/ExodusMovement/exodus/compare/@exodus/remote-config@3.6.0...@exodus/remote-config@3.6.1) (2026-12-16)
+
+### Bug Fixes
+
+- **remote-config:** retry stalled requests and ignore late responses ([#51319](https://github.com/ExodusMovement/exodus/issues/51319)) ([f7baca2](https://github.com/ExodusMovement/exodus/commit/f7baca2c4e45c57b06fea51182b74b2cc23062ec))
+
+## [3.6.0](https://github.com/ExodusMovement/exodus/compare/@exodus/remote-config@3.5.2...@exodus/remote-config@3.6.0) (2026-12-16)
+
+### Features
+
+- **remote-config:** signal startup readiness after the first update attempt ([#51315](https://github.com/ExodusMovement/exodus/issues/51315)) ([4b35cca](https://github.com/ExodusMovement/exodus/commit/4b35ccaad47fc53dec95cb1dd86b6174f3e46dd0))
+
 ## [3.5.2](https://github.com/ExodusMovement/exodus/compare/@exodus/remote-config@3.5.1...@exodus/remote-config@3.5.2) (2026-10-09)
 
 **Note:** Version bump only for package @exodus/remote-config

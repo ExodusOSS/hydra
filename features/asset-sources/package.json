@@ -1,6 +1,6 @@
 {
   "name": "@exodus/asset-sources",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "description": "Provides compatibility info and metadata about asset sources (asset source = walletAccount + asset)",
   "author": "Exodus Movement, Inc.",
   "type": "module",

@@ -2,7 +2,12 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "module": "nodenext",
-    "moduleResolution": "nodenext"
+    "moduleResolution": "nodenext",
+    "noEmit": true,
+    "types": [],
+    "paths": {
+      "@exodus/balances": ["./src/index.ts"]
+    }
   },
-  "include": ["index.d.ts"]
+  "include": ["src", "type-tests"]
 }

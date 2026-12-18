@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [12.15.6](https://github.com/ExodusMovement/exodus/compare/@exodus/address-provider@12.15.5...@exodus/address-provider@12.15.6) (2026-12-02)
+
+### Bug Fixes
+
+- **address-provider:** skip extended keys in report for addresses without key identifier ([#47625](https://github.com/ExodusMovement/exodus/issues/47625)) ([5628261](https://github.com/ExodusMovement/exodus/commit/562826102a74466a7628f8119bf17e19c01f4c1c))
+- **address-provider:** skip external wallet accounts in the report ([#50514](https://github.com/ExodusMovement/exodus/issues/50514)) ([67fc780](https://github.com/ExodusMovement/exodus/commit/67fc7800c4187643f46d4845950f3d7756a5c9a9))
+
 ## [12.15.5](https://github.com/ExodusMovement/exodus/compare/@exodus/address-provider@12.15.4...@exodus/address-provider@12.15.5) (2026-10-09)
 
 **Note:** Version bump only for package @exodus/address-provider

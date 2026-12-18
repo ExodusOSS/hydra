@@ -117,8 +117,9 @@ test('should not raise when utxos.address is a string and addressMap is provided
   const addressMap = { [arr[0]!.address.toString()]: arr[0]!.address }
 
   // @ts-expect-error -- testing with invalid type but supported data
-  arr[0]!.address = arr[0]!.address.toString()
+  arr[0] = Object.freeze({ ...arr[0]!, address: arr[0]!.address.toString() })
 
   const utxoCol2 = UtxoCollection.fromArray(arr, { addressMap })
+  expect(typeof arr[0]!.address).toBe('string')
   expect(utxoCol.toJSON()).toEqual(utxoCol2.toJSON())
 })

@@ -1,4 +1,7 @@
+import { mock } from 'node:test'
+
 import { createInMemoryAtom, createStorageAtomFactory } from '@exodus/atoms'
+import { Platform } from 'react-native'
 
 import {
   ACCESS_CONTROL_BIOMETRY_CURRENT_SET,
@@ -9,14 +12,20 @@ import {
   AUTH_KEYSTORE_DEVICE_AUTH_KEY,
   AUTH_KEYSTORE_DEVICE_AUTH_TRIGGER_KEY,
   AUTH_KEYSTORE_PIN_KEY,
+  AUTH_KEYSTORE_PIN_PENDING_KEY,
   AUTHENTICATION_TYPE,
   defaultConfig,
 } from '../../constants.js'
-import authDefinition from '../auth.js'
 import {
   DeviceAuthenticationUnavailableError,
   InvalidPasscodeLengthError,
+  PinUnverifiableError,
 } from '../utils/errors.js'
+
+const hasInternetCredentials = jest.fn()
+mock.module('@exodus/react-native-keychain', { namedExports: { hasInternetCredentials } })
+
+const { default: authDefinition } = await import('../auth.js')
 
 const key = (k) => `${defaultConfig.keyPrefix}${k}`
 
@@ -42,6 +51,7 @@ describe('Auth module', () => {
 
   beforeEach(async () => {
     const secrets = new Map()
+    hasInternetCredentials.mockReset().mockImplementation(async ({ server }) => secrets.has(server))
     keystore = {
       getSecret: jest.fn(async (key) => secrets.get(key)),
       setSecret: jest.fn(async (key, value) => secrets.set(key, value)),
@@ -215,6 +225,72 @@ describe('Auth module', () => {
 
       const setKeys = keystore.setSecret.mock.calls.map(([k]) => k)
       expect(setKeys).not.toContain(key(AUTH_KEYSTORE_BIO_AUTH_KEY))
+    })
+  })
+
+  describe('iOS Device Lock passcode trigger', () => {
+    const passcodeKey = key('deviceAuthPasscodeTrigger')
+
+    test.each(['disable', 'biometrics only'])(
+      'removes the passcode trigger on %s',
+      async (mode) => {
+        await auth.enableBioAuth({ fallbackToDevicePin: true })
+        expect(keystore.setSecret).toHaveBeenCalledWith(passcodeKey, true, {
+          accessible: ACCESSIBLE_WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+          accessControl: 'DevicePasscode',
+        })
+        expect(await auth.getDeviceAuthPasscodeTrigger()).toBe(true)
+
+        if (mode === 'disable') await auth.disableBioAuth()
+        else await auth.enableBioAuth()
+
+        expect(await auth.getDeviceAuthPasscodeTrigger()).toBeUndefined()
+      }
+    )
+
+    test('backfills an existing Device Lock without reading or replacing the protected entry', async () => {
+      await keystore.setSecret(key(AUTH_KEYSTORE_DEVICE_AUTH_KEY), true)
+      await auth.load()
+      expect(keystore.setSecret).toHaveBeenCalledWith(passcodeKey, true, {
+        accessible: ACCESSIBLE_WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+        accessControl: 'DevicePasscode',
+      })
+
+      keystore.setSecret.mockClear()
+      await auth.load()
+      expect(keystore.getSecret.mock.calls.map(([key]) => key)).not.toContain(passcodeKey)
+      expect(keystore.setSecret).not.toHaveBeenCalledWith(passcodeKey, true, expect.anything())
+      expect(await auth.getDeviceAuthPasscodeTrigger()).toBe(true)
+    })
+
+    test('keeps Device Lock available when provisioning fails and retries on the next load', async () => {
+      await keystore.setSecret(key(AUTH_KEYSTORE_DEVICE_AUTH_KEY), true)
+      keystore.setSecret.mockRejectedValueOnce(new Error('Keychain unavailable'))
+      await auth.load()
+      expect(await authAtom.get()).toMatchObject({ hasDeviceAuth: true, shouldAuthenticate: true })
+      expect(await auth.getDeviceAuthPasscodeTrigger()).toBeUndefined()
+
+      await auth.load()
+      expect(await auth.getDeviceAuthPasscodeTrigger()).toBe(true)
+    })
+
+    test('ignores an orphaned passcode trigger when Device Lock is off', async () => {
+      await keystore.setSecret(passcodeKey, true)
+      expect(await auth.getDeviceAuthPasscodeTrigger()).toBeUndefined()
+      expect(keystore.getSecret.mock.calls.map(([key]) => key)).not.toContain(passcodeKey)
+    })
+
+    test('leaves Android Device Lock on its existing trigger', async () => {
+      Platform.OS = 'android'
+      try {
+        await auth.enableBioAuth({ fallbackToDevicePin: true })
+        await auth.load()
+        expect(await auth.getBioAuthTrigger()).toBe(true)
+        expect(await keystore.getSecret(passcodeKey)).toBeUndefined()
+        expect(hasInternetCredentials).not.toHaveBeenCalled()
+      } finally {
+        Platform.OS = 'ios'
+      }
     })
   })
 
@@ -454,6 +530,7 @@ describe('Auth module', () => {
 
       expect(await authAtom.get()).toMatchObject({
         hasPin: true,
+        pinUnverifiable: false,
         shouldAuthenticate: true,
       })
     })
@@ -936,6 +1013,44 @@ describe('Auth module', () => {
       ])
     })
 
+    test('records disabling available device auth after a recovery', async () => {
+      canUseDeviceAuth.mockResolvedValue(false)
+      await auth.refreshDeviceAuth()
+      canUseDeviceAuth.mockResolvedValue(true)
+      await auth.refreshDeviceAuth()
+      await auth.setPin('123456')
+
+      await auth.disableBioAuth()
+      await auth.disableBioAuth()
+
+      expect(await eventLogAtom.get()).toEqual([
+        { event: 'device_auth_unavailable' },
+        { event: 'device_auth_restored' },
+        { event: 'pin_auth_set' },
+        { event: 'device_auth_disabled' },
+      ])
+    })
+
+    test('records re-enabling disabled device auth once across cold starts', async () => {
+      canUseDeviceAuth.mockResolvedValue(false)
+      await auth.refreshDeviceAuth()
+      await auth.disableBioAuth()
+      canUseDeviceAuth.mockResolvedValue(true)
+
+      authAtom = createInMemoryAtom()
+      auth = createAuth()
+      await auth.enableBioAuth({ fallbackToDevicePin: true })
+      await auth.refreshDeviceAuth()
+      authAtom = createInMemoryAtom()
+      await createAuth().load()
+
+      expect(await eventLogAtom.get()).toEqual([
+        { event: 'device_auth_unavailable' },
+        { event: 'device_auth_disabled' },
+        { event: 'device_auth_restored' },
+      ])
+    })
+
     test.each(['disableBioAuth', 'clear', 'enableBioAuth'])(
       'closes the unavailable episode when %s removes device auth',
       async (operation) => {
@@ -969,6 +1084,7 @@ describe('Auth module', () => {
         expect(availabilityEvents).toEqual([
           'device_auth_unavailable',
           'device_auth_disabled',
+          'device_auth_restored',
           'device_auth_unavailable',
         ])
       }
@@ -1061,6 +1177,677 @@ describe('Auth module', () => {
     test('throws InvalidPasscodeLengthError for invalid PIN length', async () => {
       await expect(auth.setPin('12345')).rejects.toThrow(InvalidPasscodeLengthError)
       await expect(auth.setPin('1234567')).rejects.toThrow(InvalidPasscodeLengthError)
+    })
+  })
+
+  describe('undecryptable PIN entry', () => {
+    const pinKey = key(AUTH_KEYSTORE_PIN_KEY)
+    const pendingKey = key(AUTH_KEYSTORE_PIN_PENDING_KEY)
+
+    const breakAlias = (alias, { writable = false } = {}) => {
+      let broken = true
+      const getSecret = keystore.getSecret.getMockImplementation()
+      const setSecret = keystore.setSecret.getMockImplementation()
+      const deleteSecret = keystore.deleteSecret.getMockImplementation()
+      keystore.getSecret.mockImplementation(async (k) => {
+        if (k === alias && broken) throw keychainError('Could not decrypt data', 'E_CRYPTO_FAILED')
+        return getSecret(k)
+      })
+      keystore.setSecret.mockImplementation(async (k, v) => {
+        if (k === alias) {
+          if (broken && !writable) throw keychainError('Could not encrypt data', 'E_CRYPTO_FAILED')
+          broken = false
+        }
+
+        return setSecret(k, v)
+      })
+      keystore.deleteSecret.mockImplementation(async (k) => {
+        if (k === alias) broken = false
+        return deleteSecret(k)
+      })
+    }
+
+    const breakPinAlias = (options) => breakAlias(pinKey, options)
+
+    test('load resolves and gates the wallet behind the OS credential when available', async () => {
+      breakPinAlias()
+
+      await expect(auth.load()).resolves.toBeUndefined()
+
+      expect(canUseDeviceAuth).toHaveBeenCalledTimes(1)
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: true,
+        hasDeviceAuth: true,
+        deviceAuthEnabled: false,
+        deviceAuthUnavailable: false,
+        shouldAuthenticate: true,
+      })
+      expect(eventLog.record).not.toHaveBeenCalled()
+    })
+
+    test('keeps device auth off when the OS cannot authenticate', async () => {
+      breakPinAlias()
+      canUseDeviceAuth.mockResolvedValue(false)
+
+      await auth.refreshDeviceAuth()
+
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: true,
+        hasDeviceAuth: false,
+        deviceAuthUnavailable: false,
+        shouldAuthenticate: true,
+      })
+    })
+
+    test('keeps device auth off when the first availability probe fails', async () => {
+      breakPinAlias()
+      canUseDeviceAuth.mockRejectedValue(new Error('LAContext unavailable'))
+
+      await auth.refreshDeviceAuth()
+
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: true,
+        hasDeviceAuth: false,
+        shouldAuthenticate: true,
+      })
+    })
+
+    test('keeps the OS credential gate when a later probe fails', async () => {
+      breakPinAlias()
+      await auth.refreshDeviceAuth()
+      expect(await authAtom.get()).toMatchObject({ hasDeviceAuth: true })
+
+      canUseDeviceAuth.mockRejectedValue(new Error('LAContext unavailable'))
+      await auth.refreshDeviceAuth()
+
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: true,
+        hasDeviceAuth: true,
+      })
+    })
+
+    test('drops the OS credential gate when the OS can no longer authenticate', async () => {
+      breakPinAlias()
+      await auth.refreshDeviceAuth()
+      expect(await authAtom.get()).toMatchObject({ hasDeviceAuth: true })
+
+      canUseDeviceAuth.mockResolvedValue(false)
+      await auth.refreshDeviceAuth()
+
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: true,
+        hasDeviceAuth: false,
+        shouldAuthenticate: true,
+      })
+    })
+
+    test('keeps the OS credential gate for biometric users', async () => {
+      biometry.get.mockResolvedValue('Face ID')
+      await keystore.setSecret(key(AUTH_KEYSTORE_BIO_AUTH_KEY), true)
+      breakPinAlias()
+
+      await auth.refreshDeviceAuth()
+
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: true,
+        hasBioAuth: true,
+        hasDeviceAuth: true,
+        shouldAuthenticate: true,
+      })
+    })
+
+    test('load still rejects when the PIN read fails with another code', async () => {
+      keystore.getSecret.mockImplementation(async (k) => {
+        if (k === pinKey) throw keychainError('Keystore is locked', 'E_KEYSTORE_ACCESS_ERROR')
+      })
+
+      await expect(auth.load()).rejects.toThrow('Keystore is locked')
+      expect(canUseDeviceAuth).not.toHaveBeenCalled()
+    })
+
+    test('hasPin reports the PIN as set', async () => {
+      breakPinAlias()
+
+      expect(await auth.hasPin()).toBe(true)
+    })
+
+    test('isCorrectPin throws PinUnverifiable carrying the keychain error', async () => {
+      breakPinAlias()
+
+      const error = await auth.isCorrectPin('123456').catch((e) => e)
+
+      expect(error).toBeInstanceOf(PinUnverifiableError)
+      expect(error.name).toBe('PinUnverifiable')
+      expect(error.cause).toMatchObject({ code: 'E_CRYPTO_FAILED' })
+    })
+
+    test('isCorrectPin propagates other errors unchanged', async () => {
+      keystore.getSecret.mockRejectedValue(
+        keychainError('Keystore is locked', 'E_KEYSTORE_ACCESS_ERROR')
+      )
+
+      await expect(auth.isCorrectPin('123456')).rejects.toMatchObject({
+        code: 'E_KEYSTORE_ACCESS_ERROR',
+      })
+    })
+
+    test('setPin recreates the alias, makes the PIN verifiable and drops the stand-in gate', async () => {
+      breakPinAlias()
+      await auth.refreshDeviceAuth()
+      expect(await authAtom.get()).toMatchObject({ pinUnverifiable: true, hasDeviceAuth: true })
+
+      await auth.setPin('654321')
+
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+      expect(await auth.isCorrectPin('111111')).toBe(false)
+      expect(keystore.deleteSecret).toHaveBeenCalledWith(pinKey)
+      expect(keystore.deleteSecret).toHaveBeenCalledWith(pendingKey)
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: false,
+        deviceAuthEnabled: false,
+        hasDeviceAuth: false,
+        shouldAuthenticate: true,
+      })
+      expect(eventLog.record).toHaveBeenCalledWith({ event: 'pin_auth_set' })
+    })
+
+    test('setPin keeps device auth on when the stored flag is on', async () => {
+      await keystore.setSecret(key(AUTH_KEYSTORE_DEVICE_AUTH_KEY), true)
+      breakPinAlias()
+      await auth.refreshDeviceAuth()
+
+      await auth.setPin('654321')
+
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: false,
+        deviceAuthEnabled: true,
+        hasDeviceAuth: true,
+      })
+    })
+
+    test('setPin heals a corrupt entry without deleting it when the write succeeds', async () => {
+      breakPinAlias({ writable: true })
+
+      await auth.setPin('654321')
+
+      expect(keystore.deleteSecret).not.toHaveBeenCalledWith(pinKey)
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+    })
+
+    test('setPin deletes the alias and retries when only the write fails', async () => {
+      await keystore.setSecret(pinKey, '123456')
+      const setSecret = keystore.setSecret.getMockImplementation()
+      let rejected = false
+      keystore.setSecret.mockImplementation(async (k, v) => {
+        if (k === pinKey && !rejected) {
+          rejected = true
+          throw keychainError('Could not encrypt data', 'E_CRYPTO_FAILED')
+        }
+
+        return setSecret(k, v)
+      })
+
+      await auth.setPin('654321')
+
+      expect(keystore.deleteSecret).toHaveBeenCalledWith(pinKey)
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+      expect(await authAtom.get()).toMatchObject({ hasPin: true, pinUnverifiable: false })
+    })
+
+    test('setPin on a healthy entry never deletes it', async () => {
+      await auth.setPin('123456')
+      await auth.setPin('654321')
+
+      expect(keystore.deleteSecret).not.toHaveBeenCalledWith(pinKey)
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+    })
+
+    test('setPin propagates a write failure with another code without deleting', async () => {
+      keystore.setSecret.mockRejectedValue(
+        keychainError('Keystore is locked', 'E_KEYSTORE_ACCESS_ERROR')
+      )
+
+      await expect(auth.setPin('654321')).rejects.toThrow('Keystore is locked')
+      expect(keystore.deleteSecret).not.toHaveBeenCalled()
+    })
+
+    test('removePin clears pinUnverifiable', async () => {
+      breakPinAlias()
+      await auth.refreshDeviceAuth()
+
+      await auth.removePin()
+
+      expect(keystore.deleteSecret).toHaveBeenCalledWith(pinKey)
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: false,
+        pinUnverifiable: false,
+        hasDeviceAuth: false,
+      })
+    })
+
+    test('a PIN entry survives the app dying between the delete and the rewrite', async () => {
+      breakPinAlias()
+      const setSecret = keystore.setSecret.getMockImplementation()
+      const deleteSecret = keystore.deleteSecret.getMockImplementation()
+      let deleted = false
+      let died = false
+      keystore.deleteSecret.mockImplementation(async (k) => {
+        if (k === pinKey) deleted = true
+        return deleteSecret(k)
+      })
+      keystore.setSecret.mockImplementation(async (k, v) => {
+        if (k === pinKey && deleted && !died) {
+          died = true
+          throw new Error('process died')
+        }
+
+        return setSecret(k, v)
+      })
+
+      await expect(auth.setPin('654321')).rejects.toThrow('process died')
+      expect(await keystore.getSecret(pinKey)).toBeUndefined()
+      expect(await keystore.getSecret(pendingKey)).toBe('654321')
+
+      const restarted = createAuth()
+      await restarted.load()
+
+      expect(await authAtom.get()).toMatchObject({ hasPin: true, pinUnverifiable: false })
+      expect(await restarted.isCorrectPin('654321')).toBe(true)
+      expect(await restarted.isCorrectPin('111111')).toBe(false)
+      expect(await keystore.getSecret(pinKey)).toBe('654321')
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+    })
+
+    test('a parked PIN replaces a main entry that is still undecryptable', async () => {
+      breakPinAlias()
+      const deleteSecret = keystore.deleteSecret.getMockImplementation()
+      let died = false
+      keystore.deleteSecret.mockImplementation(async (k) => {
+        if (k === pinKey && !died) {
+          died = true
+          throw new Error('process died')
+        }
+
+        return deleteSecret(k)
+      })
+
+      await expect(auth.setPin('654321')).rejects.toThrow('process died')
+      expect(await keystore.getSecret(pendingKey)).toBe('654321')
+      await expect(keystore.getSecret(pinKey)).rejects.toMatchObject({ code: 'E_CRYPTO_FAILED' })
+
+      const restarted = createAuth()
+      expect(await restarted.hasPin()).toBe(true)
+      expect(await restarted.isCorrectPin('654321')).toBe(true)
+      expect(await restarted.isCorrectPin('111111')).toBe(false)
+
+      await restarted.load()
+
+      expect(await authAtom.get()).toMatchObject({ hasPin: true, pinUnverifiable: false })
+      expect(await restarted.isCorrectPin('654321')).toBe(true)
+      expect(await keystore.getSecret(pinKey)).toBe('654321')
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+    })
+
+    test('hasPin on a second instance sees the PIN while another instance recreates its alias', async () => {
+      breakPinAlias()
+      const other = createAuth()
+      const getSecret = keystore.getSecret.getMockImplementation()
+      const deleteSecret = keystore.deleteSecret.getMockImplementation()
+      const parkedRemoved = defer()
+      let otherHasPin
+      keystore.deleteSecret.mockImplementation(async (k) => {
+        await deleteSecret(k)
+        if (k === pinKey) otherHasPin = other.hasPin()
+        if (k === pendingKey) parkedRemoved.resolve()
+      })
+      keystore.getSecret.mockImplementation(async (k) => {
+        if (k === pendingKey) await parkedRemoved.promise
+        return getSecret(k)
+      })
+
+      await auth.setPin('654321')
+
+      expect(await otherHasPin).toBe(true)
+      expect(await keystore.getSecret(pinKey)).toBe('654321')
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+    })
+
+    test('load keeps the only PIN copy parked when neither alias can be written', async () => {
+      await keystore.setSecret(pendingKey, '654321')
+      const setSecret = keystore.setSecret.getMockImplementation()
+      keystore.setSecret.mockImplementation(async (k, v) => {
+        if (k === pinKey || k === pendingKey) {
+          throw keychainError('Could not encrypt data', 'E_CRYPTO_FAILED')
+        }
+
+        return setSecret(k, v)
+      })
+
+      await auth.load()
+
+      expect(keystore.deleteSecret).not.toHaveBeenCalledWith(pendingKey)
+      expect(await keystore.getSecret(pendingKey)).toBe('654321')
+      expect(logger.warn).toHaveBeenCalledWith(
+        'finishing the parked passcode swap failed',
+        'Could not encrypt data'
+      )
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: false,
+        shouldAuthenticate: true,
+      })
+    })
+
+    test('load keeps the parked PIN when promoting it onto an undecryptable alias fails', async () => {
+      breakPinAlias()
+      await keystore.setSecret(pendingKey, '654321')
+      const setSecret = keystore.setSecret.getMockImplementation()
+      keystore.setSecret.mockImplementation(async (k, v) => {
+        if (k === pinKey || k === pendingKey) {
+          throw keychainError('Could not encrypt data', 'E_CRYPTO_FAILED')
+        }
+
+        return setSecret(k, v)
+      })
+
+      await auth.load()
+
+      expect(keystore.deleteSecret).not.toHaveBeenCalledWith(pendingKey)
+      expect(await keystore.getSecret(pendingKey)).toBe('654321')
+      expect(logger.warn).toHaveBeenCalledWith(
+        'finishing the parked passcode swap failed',
+        'Could not encrypt data'
+      )
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+      expect(await auth.isCorrectPin('111111')).toBe(false)
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: false,
+        hasDeviceAuth: false,
+        shouldAuthenticate: true,
+      })
+    })
+
+    test('stays unverifiable when the parked entry is undecryptable too, until setPin heals both', async () => {
+      breakPinAlias()
+      breakAlias(pendingKey)
+
+      await auth.refreshDeviceAuth()
+
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: true,
+        hasDeviceAuth: true,
+      })
+      await expect(auth.isCorrectPin('123456')).rejects.toThrow(PinUnverifiableError)
+      expect(keystore.setSecret).not.toHaveBeenCalled()
+
+      await auth.setPin('654321')
+
+      expect(await keystore.getSecret(pinKey)).toBe('654321')
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: false,
+        hasDeviceAuth: false,
+      })
+    })
+
+    test('a parked copy that cannot be removed holds the new PIN and never a superseded one', async () => {
+      await auth.setPin('123456')
+      await keystore.setSecret(pendingKey, '111111')
+      const recordedBefore = eventLog.record.mock.calls.length
+      const deleteSecret = keystore.deleteSecret.getMockImplementation()
+      keystore.deleteSecret.mockImplementation(async (k) => {
+        if (k === pendingKey) throw new Error('Keystore busy')
+        return deleteSecret(k)
+      })
+
+      await auth.setPin('654321')
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        'removing the parked passcode failed',
+        'Keystore busy'
+      )
+      expect(await keystore.getSecret(pinKey)).toBe('654321')
+      expect(await keystore.getSecret(pendingKey)).toBe('654321')
+      expect(await authAtom.get()).toMatchObject({ hasPin: true, pinUnverifiable: false })
+      expect(eventLog.record).toHaveBeenCalledTimes(recordedBefore + 1)
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+      expect(await auth.isCorrectPin('123456')).toBe(false)
+      expect(await auth.isCorrectPin('111111')).toBe(false)
+
+      breakPinAlias()
+
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+      expect(await auth.isCorrectPin('123456')).toBe(false)
+      expect(await auth.isCorrectPin('111111')).toBe(false)
+    })
+
+    test('a failed main write keeps the old PIN active and leaves nothing parked', async () => {
+      await auth.setPin('123456')
+      await keystore.setSecret(pendingKey, '111111')
+      const recordedBefore = eventLog.record.mock.calls.length
+      const setSecret = keystore.setSecret.getMockImplementation()
+      keystore.setSecret.mockImplementation(async (k, v) => {
+        if (k === pinKey) throw keychainError('Keystore is locked', 'E_KEYSTORE_ACCESS_ERROR')
+        return setSecret(k, v)
+      })
+
+      await expect(auth.setPin('654321')).rejects.toThrow('Keystore is locked')
+
+      expect(keystore.setSecret).toHaveBeenCalledWith(pendingKey, '654321')
+      expect(await keystore.getSecret(pinKey)).toBe('123456')
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+      expect(eventLog.record).toHaveBeenCalledTimes(recordedBefore)
+      expect(await authAtom.get()).toMatchObject({ hasPin: true, pinUnverifiable: false })
+      expect(await auth.isCorrectPin('123456')).toBe(true)
+      expect(await auth.isCorrectPin('654321')).toBe(false)
+      expect(await auth.isCorrectPin('111111')).toBe(false)
+
+      breakPinAlias()
+
+      await expect(auth.isCorrectPin('654321')).rejects.toThrow(PinUnverifiableError)
+      await expect(auth.isCorrectPin('111111')).rejects.toThrow(PinUnverifiableError)
+    })
+
+    test('a failed first main write leaves no PIN behind', async () => {
+      const setSecret = keystore.setSecret.getMockImplementation()
+      keystore.setSecret.mockImplementation(async (k, v) => {
+        if (k === pinKey) throw keychainError('Keystore is locked', 'E_KEYSTORE_ACCESS_ERROR')
+        return setSecret(k, v)
+      })
+
+      await expect(auth.setPin('654321')).rejects.toThrow('Keystore is locked')
+
+      expect(keystore.setSecret).toHaveBeenCalledWith(pendingKey, '654321')
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+      expect(await auth.hasPin()).toBe(false)
+      expect(await auth.isCorrectPin('654321')).toBe(false)
+      expect(eventLog.record).not.toHaveBeenCalled()
+
+      keystore.setSecret.mockImplementation(setSecret)
+      await auth.load()
+
+      expect(await keystore.getSecret(pinKey)).toBeUndefined()
+      expect(await authAtom.get()).toMatchObject({ hasPin: false, pinUnverifiable: false })
+    })
+
+    test('setPin never deletes a readable parked entry it cannot overwrite', async () => {
+      breakPinAlias()
+      await keystore.setSecret(pendingKey, '654321')
+      const setSecret = keystore.setSecret.getMockImplementation()
+      keystore.setSecret.mockImplementation(async (k, v) => {
+        if (k === pendingKey) throw keychainError('Could not encrypt data', 'E_CRYPTO_FAILED')
+        return setSecret(k, v)
+      })
+
+      await expect(auth.setPin('111111')).rejects.toThrow('Could not encrypt data')
+
+      expect(keystore.deleteSecret).not.toHaveBeenCalledWith(pendingKey)
+      expect(await keystore.getSecret(pendingKey)).toBe('654321')
+      expect(await auth.hasPin()).toBe(true)
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+      expect(await auth.isCorrectPin('111111')).toBe(false)
+      expect(eventLog.record).not.toHaveBeenCalled()
+    })
+
+    test('setPin keeps the only PIN entry when the main write fails', async () => {
+      await keystore.setSecret(pendingKey, '654321')
+      const setSecret = keystore.setSecret.getMockImplementation()
+      keystore.setSecret.mockImplementation(async (k, v) => {
+        if (k === pinKey) throw keychainError('Keystore is locked', 'E_KEYSTORE_ACCESS_ERROR')
+        return setSecret(k, v)
+      })
+
+      await auth.load()
+      expect(await keystore.getSecret(pendingKey)).toBe('654321')
+      expect(await authAtom.get()).toMatchObject({ hasPin: true, pinUnverifiable: false })
+
+      await expect(auth.setPin('111111')).rejects.toThrow('Keystore is locked')
+
+      expect(keystore.deleteSecret).not.toHaveBeenCalledWith(pendingKey)
+      expect(await keystore.getSecret(pendingKey)).toBe('111111')
+      expect(await auth.hasPin()).toBe(true)
+      expect(await auth.isCorrectPin('111111')).toBe(true)
+
+      keystore.setSecret.mockImplementation(setSecret)
+      await auth.load()
+
+      expect(await keystore.getSecret(pinKey)).toBe('111111')
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+      expect(await authAtom.get()).toMatchObject({ hasPin: true, pinUnverifiable: false })
+    })
+
+    test('biometric toggles keep the OS credential gate while the PIN is unverifiable', async () => {
+      biometry.get.mockResolvedValue('Face ID')
+      await keystore.setSecret(key(AUTH_KEYSTORE_BIO_AUTH_KEY), true)
+      breakPinAlias()
+      await auth.refreshDeviceAuth()
+      expect(await authAtom.get()).toMatchObject({ hasBioAuth: true, hasDeviceAuth: true })
+
+      await auth.disableBioAuth()
+
+      expect(await authAtom.get()).toMatchObject({
+        pinUnverifiable: true,
+        hasBioAuth: false,
+        hasDeviceAuth: true,
+        shouldAuthenticate: true,
+      })
+
+      await auth.enableBioAuth()
+
+      expect(await authAtom.get()).toMatchObject({
+        pinUnverifiable: true,
+        hasBioAuth: true,
+        hasDeviceAuth: true,
+      })
+
+      await auth.setPin('654321')
+
+      expect(await authAtom.get()).toMatchObject({
+        pinUnverifiable: false,
+        hasBioAuth: true,
+        deviceAuthEnabled: false,
+        hasDeviceAuth: false,
+      })
+    })
+
+    test('a parked PIN counts as set and stays parked until load finishes the swap', async () => {
+      await keystore.setSecret(pendingKey, '654321')
+
+      expect(await auth.hasPin()).toBe(true)
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+      expect(await auth.isCorrectPin('111111')).toBe(false)
+      expect(await keystore.getSecret(pinKey)).toBeUndefined()
+      expect(await keystore.getSecret(pendingKey)).toBe('654321')
+
+      await auth.load()
+
+      expect(await keystore.getSecret(pinKey)).toBe('654321')
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: true,
+        pinUnverifiable: false,
+        shouldAuthenticate: true,
+      })
+    })
+
+    test('recreating the alias leaves no parked entry behind', async () => {
+      breakPinAlias()
+
+      await auth.setPin('654321')
+
+      expect(await keystore.getSecret(pinKey)).toBe('654321')
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+    })
+
+    test('a successful setPin removes a stale parked entry', async () => {
+      await keystore.setSecret(pinKey, '123456')
+      await keystore.setSecret(pendingKey, '000000')
+
+      await auth.setPin('654321')
+
+      expect(await keystore.getSecret(pinKey)).toBe('654321')
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+      expect(await auth.isCorrectPin('654321')).toBe(true)
+      expect(await auth.isCorrectPin('000000')).toBe(false)
+    })
+
+    test('load clears a stale parked entry when the main entry is readable', async () => {
+      await keystore.setSecret(pinKey, '123456')
+      await keystore.setSecret(pendingKey, '654321')
+
+      await auth.load()
+
+      expect(keystore.deleteSecret).toHaveBeenCalledWith(pendingKey)
+      expect(await keystore.getSecret(pinKey)).toBe('123456')
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+      expect(await auth.isCorrectPin('123456')).toBe(true)
+      expect(await authAtom.get()).toMatchObject({ hasPin: true, pinUnverifiable: false })
+
+      breakPinAlias()
+
+      await expect(auth.isCorrectPin('654321')).rejects.toThrow(PinUnverifiableError)
+    })
+
+    test('removePin deletes a parked entry before the main one', async () => {
+      await keystore.setSecret(pendingKey, '654321')
+      expect(await auth.hasPin()).toBe(true)
+
+      await auth.removePin()
+
+      const deletedKeys = keystore.deleteSecret.mock.calls.map(([k]) => k)
+      expect(deletedKeys).toContain(pendingKey)
+      expect(deletedKeys).toContain(pinKey)
+      expect(deletedKeys.indexOf(pendingKey)).toBeLessThan(deletedKeys.indexOf(pinKey))
+      expect(await keystore.getSecret(pendingKey)).toBeUndefined()
+      expect(await auth.hasPin()).toBe(false)
+      expect(await authAtom.get()).toMatchObject({ hasPin: false, pinUnverifiable: false })
+    })
+
+    test('users without a PIN still load hasPin false', async () => {
+      await auth.load()
+
+      expect(keystore.getSecret).toHaveBeenCalledWith(pendingKey)
+      expect(await authAtom.get()).toMatchObject({
+        hasPin: false,
+        pinUnverifiable: false,
+        shouldAuthenticate: false,
+      })
     })
   })
 })

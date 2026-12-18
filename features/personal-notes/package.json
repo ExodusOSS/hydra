@@ -1,6 +1,6 @@
 {
   "name": "@exodus/personal-notes",
-  "version": "3.9.1",
+  "version": "3.9.2",
   "description": "CRUD interface for personal notes (user-generated off-chain transaction metadata)",
   "author": "Exodus Movement, Inc.",
   "type": "module",
@@ -33,9 +33,9 @@
     "typecheck": "pnpm exec tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@exodus/atoms": "^10.0.0",
-    "@exodus/basic-utils": "^5.0.0",
-    "@exodus/models": "^13.0.0",
+    "@exodus/atoms": "workspace:^",
+    "@exodus/basic-utils": "workspace:^",
+    "@exodus/models": "workspace:^",
     "lodash": "^4.17.21",
     "make-concurrent": "^5.4.0"
   },

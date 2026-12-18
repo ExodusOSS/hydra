@@ -10,25 +10,6 @@ import AssetsModule from '../assets-module.js'
 import { CT_DATA_KEY } from '../constants.js'
 import assetPlugins from './supported-assets-list.js'
 
-const combinedAssetsList = [
-  {
-    name: '_usdcoin',
-    ticker: '_USDCOIN',
-    baseAssetName: '_usdcoin',
-    displayName: 'USD Coin',
-    displayTicker: 'USDC',
-    assetType: 'MULTI_NETWORK_ASSET',
-    isCombined: true,
-    units: { _usdcoin_base: 0, _USDCOIN: 6 },
-    combinedAssetNames: ['usdcoin'],
-    info: { description: '' },
-    primaryColor: '#2775CA',
-    gradientColors: ['#2775CA', '#2775CA'],
-    chainBadgeColors: ['#2775CA', '#2775CA'],
-    toString: () => '_usdcoin',
-  },
-]
-
 const createAssetsModule = (args) => new AssetsModule({ ...args })
 
 const someAssets = {
@@ -84,7 +65,6 @@ const combinedcoin = {
   chainBadgeColors: ['#EAEAEA', '#FFF'],
   gradientColors: ['#EAEAEA', '#FFF'],
   primaryColor: '#EAEAEA',
-  parents: ['_invalid', '_usdcoin'],
 }
 
 const ctrData = {
@@ -112,19 +92,11 @@ const ctrData = {
   },
 }
 
-function createAssetModuleForTest({
-  assetsAtom,
-  fetch,
-  storage,
-  iconsStorage,
-  config,
-  combinedAssets = combinedAssetsList,
-}) {
+function createAssetModuleForTest({ assetsAtom, fetch, storage, iconsStorage, config }) {
   const assetsModule = createAssetsModule({
     assetPlugins,
     assetsAtom,
     fetch,
-    combinedAssetsList: combinedAssets.filter((asset) => asset.assetType === 'MULTI_NETWORK_ASSET'),
     storage,
     logger: console,
     iconsStorage,
@@ -378,7 +350,7 @@ describe('assetsModule', () => {
       http.post('https://ctr.a.exodus.io/registry/updates', async ({ request }) => {
         return HttpResponse.json({
           status: 'OK',
-          tokens: [{ ...ctrData.combinedcoin, parents: [] }],
+          tokens: [ctrData.combinedcoin],
         })
       }),
       http.post('https://ctr.a.exodus.io/registry/search', async ({ request }) => {
@@ -462,9 +434,7 @@ describe('assetsModule', () => {
         const { value, added } = await assetsAtom.get()
 
         expect(value.waynecoin).toBeUndefined()
-        // Filter out combined assets that were added during initialization
-        const addedTokens = added.filter((a) => !a.isCombined)
-        expect(addedTokens).toEqual([])
+        expect(added).toEqual([])
       })
 
       test('should accept valid schema token', async () => {
@@ -495,19 +465,17 @@ describe('assetsModule', () => {
     })
 
     describe('combined assets', () => {
-      describe('dynamic grouping overrides without static definitions', () => {
+      describe('dynamic grouping overrides', () => {
         const token = {
           ...combinedcoin,
           displayName: 'Combined Coin',
           displayTicker: 'CC',
           lifecycleStatus: 'c',
-          parents: null,
           version: 1,
         }
         const groupName = '_combined_btc_bitcoin'
         const config = {
           shouldValidateCustomToken: false,
-          useDynamicCombinedAssets: true,
           dynamicCombinedAssetOverrides: { [token.name]: 'bitcoin' },
         }
         let module
@@ -519,7 +487,6 @@ describe('assetsModule', () => {
             assetsAtom: atom,
             fetch,
             storage: tokenStorage,
-            combinedAssets: [],
             config: { ...config, ...overrides },
           })
 
@@ -552,7 +519,7 @@ describe('assetsModule', () => {
             http.post('https://ctr.a.exodus.io/registry/updates', () =>
               HttpResponse.json({
                 status: 'OK',
-                tokens: [{ ...token, parents: ['_usdcoin'], version: 2 }],
+                tokens: [{ ...token, version: 2 }],
               })
             )
           )
@@ -587,6 +554,19 @@ describe('assetsModule', () => {
           expectMembership()
         })
 
+        test('creates no combined assets when dynamic grouping is disabled', async () => {
+          await tokenStorage.set(CT_DATA_KEY, { [token.name]: token })
+          module = createModule({ useDynamicCombinedAssets: false })
+          await module.load()
+          await module.addRemoteTokens({ tokenNames: [token.name] })
+          await module.updateTokens()
+
+          expect(module.getAsset(token.name)).toBeDefined()
+          expect(Object.values(module.getAssets()).filter((asset) => asset.isCombined)).toEqual([])
+          const { added, updated } = await atom.get()
+          expect([...added, ...updated].filter((asset) => asset.isCombined)).toEqual([])
+        })
+
         test.each([false, true])(
           'keeps other wrappers separate (reversed: %s)',
           async (reverse) => {
@@ -610,12 +590,33 @@ describe('assetsModule', () => {
           }
         )
 
-        test('does not apply overrides when dynamic grouping is disabled', async () => {
-          module = createModule({ useDynamicCombinedAssets: false })
+        test('joins stored tokens to a group created earlier in the same load', async () => {
+          const names = ['dupcoin_c', 'dupcoin_b', 'dupcoin_a']
+          const tokens = names.map((name) => ({
+            ...token,
+            name,
+            assetName: name,
+            assetId: name,
+            displayName: 'Dup Coin',
+            displayTicker: 'DUP',
+          }))
+          await tokenStorage.set(
+            CT_DATA_KEY,
+            Object.fromEntries(tokens.map((asset) => [asset.name, asset]))
+          )
+
           await module.load()
-          await module.addRemoteTokens({ tokenNames: [token.name] })
-          expect(module.getAsset(groupName)).toBeUndefined()
-          expect(module.getAsset(token.name)).toBeDefined()
+
+          expect(
+            Object.values(module.getAssets())
+              .filter((asset) => asset.isCombined)
+              .map(({ name, combinedAssetNames }) => ({ name, combinedAssetNames }))
+          ).toEqual([
+            {
+              name: '_combined_dup_dupcoin',
+              combinedAssetNames: ['dupcoin_b', 'dupcoin_c', 'dupcoin_a'],
+            },
+          ])
         })
 
         test('waits for a late target without creating a wrapper-only group, including after restart', async () => {
@@ -672,31 +673,6 @@ describe('assetsModule', () => {
           await module.load()
           expect(getGroups()).toEqual(expectedGroups)
         })
-      })
-
-      test('update combined asset', async () => {
-        await assetsModule.addRemoteTokens({ tokenNames: ['combinedcoin'] })
-
-        const usdcoinCombined1 = assetsModule.getAsset('_usdcoin')
-        expect(usdcoinCombined1.combinedAssetNames).toEqual(['usdcoin', 'combinedcoin'])
-        expect(usdcoinCombined1.combinedAssets.map((asset) => asset.name)).toEqual([
-          'usdcoin',
-          'combinedcoin',
-        ])
-        const { added, updated: updated1 } = await assetsAtom.get()
-        expect(updated1).toEqual([expect.objectContaining(usdcoinCombined1)])
-        expect(added).toEqual([expect.objectContaining(assetsModule.getAsset('combinedcoin'))])
-
-        await assetsModule.updateTokens()
-
-        const usdcoinCombined2 = assetsModule.getAsset('_usdcoin')
-        expect(usdcoinCombined2.combinedAssetNames).toEqual(['usdcoin'])
-        expect(usdcoinCombined2.combinedAssets.map((asset) => asset.name)).toEqual(['usdcoin'])
-        const { updated: updated2 } = await assetsAtom.get()
-        expect(updated2).toEqual([
-          expect.objectContaining(assetsModule.getAsset('combinedcoin')),
-          expect.objectContaining(usdcoinCombined2),
-        ])
       })
     })
 
@@ -890,12 +866,17 @@ describe('assetsModule', () => {
     })
 
     describe('fetchTokens()', () => {
-      test('fetchTokens', async () => {
+      test('matches installed tokens case-insensitively in a mixed batch', async () => {
+        const unmatched = Array.from({ length: 8 }, (_, index) => ({
+          assetId: `unmatched-${index}`,
+          baseAssetName: 'bitcoin',
+        }))
         const tokens = await assetsModule.fetchTokens([
           { assetId: 'foobar', baseAssetName: 'bitcoin' },
           { assetId: 'other', baseAssetName: 'bitcoin' },
           { assetId: 'combinedcoin', baseAssetName: 'ethereum' },
-          { assetId: '0x7fc66500c84a76ad7e9c93437bfc5ac33e2ddae9', baseAssetName: 'ethereum' }, // aave - built in token
+          { assetId: '0X7FC66500C84A76AD7E9C93437BFC5AC33E2DDAE9', baseAssetName: 'ethereum' },
+          ...unmatched,
         ])
 
         const waynecoinToken = {

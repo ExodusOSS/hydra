@@ -25,13 +25,27 @@ class BioAuth {
     } catch (e) {
       if (e instanceof BiometryChangedError) throw e
 
-      void this.#auth.refreshDeviceAuth()
-      if (String(e?.code) === '-128') return false
-
-      const error = new DeviceAuthenticationFailedError(e?.code)
-      void this.#errorTracking.track({ namespace: safeString`auth-mobile`, error }).catch(() => {})
-      throw error
+      return this.#handleReadFailure(e?.code)
     }
+  }
+
+  authenticatePasscode = async () => {
+    try {
+      if ((await this.#auth.getDeviceAuthPasscodeTrigger()) === true) return true
+    } catch (error) {
+      return this.#handleReadFailure(error?.code)
+    }
+
+    return this.#handleReadFailure('passcode-trigger-unavailable')
+  }
+
+  #handleReadFailure = (code) => {
+    void this.#auth.refreshDeviceAuth()
+    if (String(code) === '-128') return false
+
+    const error = new DeviceAuthenticationFailedError(code)
+    void this.#errorTracking.track({ namespace: safeString`auth-mobile`, error }).catch(() => {})
+    throw error
   }
 
   stop = () => {}

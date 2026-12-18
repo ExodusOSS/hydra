@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.8.3](https://github.com/ExodusMovement/exodus-hydra/compare/@exodus/hw-trezor@1.8.2...@exodus/hw-trezor@1.8.3) (2026-06-05)
+
+### Bug Fixes
+
+- **hw-trezor:** tighten DI factory and atom types ([#16608](https://github.com/ExodusMovement/exodus-hydra/issues/16608)) ([019cf32](https://github.com/ExodusMovement/exodus-hydra/commit/019cf326e82fa598f434b36e4dd485c453a6ebe8))
+
+## [1.8.2](https://github.com/ExodusMovement/exodus-hydra/compare/@exodus/hw-trezor@1.8.1...@exodus/hw-trezor@1.8.2) (2026-05-14)
+
+### Bug Fixes
+
+- **hw-trezor:** stop BLE listener after scan settles without a connection ([#16570](https://github.com/ExodusMovement/exodus-hydra/issues/16570)) ([a52fac3](https://github.com/ExodusMovement/exodus-hydra/commit/a52fac370416f18c235d67200a0d908105315a3a)), closes [exodus-mobile#39229](https://github.com/ExodusMovement/exodus-mobile/issues/39229) [ExodusMovement/exodus-mobile#39229](https://github.com/ExodusMovement/exodus-mobile/issues/39229)
+
+## [1.8.1](https://github.com/ExodusMovement/exodus-hydra/compare/@exodus/hw-trezor@1.8.0...@exodus/hw-trezor@1.8.1) (2026-05-11)
+
+### Bug Fixes
+
+- fix(hw-trezor): preserve stored credentials when pairing fails (#16432)
+
 ## [1.8.0](https://github.com/ExodusMovement/exodus-hydra/compare/@exodus/hw-trezor@1.6.0...@exodus/hw-trezor@1.8.0) (2026-02-22)
 
 ### Features

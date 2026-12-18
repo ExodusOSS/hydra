@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [10.3.8](https://github.com/ExodusMovement/exodus/compare/@exodus/atoms@10.3.7...@exodus/atoms@10.3.8) (2026-12-07)
+
+### Bug Fixes
+
+- **atoms:** reject waitUntil and filter promises on predicate errors ([#50772](https://github.com/ExodusMovement/exodus/issues/50772)) ([e99d917](https://github.com/ExodusMovement/exodus/commit/e99d917401be806810ed11966a4ccf59eb9983e1))
+
+## [10.3.7](https://github.com/ExodusMovement/exodus/compare/@exodus/atoms@10.3.6...@exodus/atoms@10.3.7) (2026-11-23)
+
+### Performance Improvements
+
+- **atoms:** reuse storage snapshots across reads and observers ([#49561](https://github.com/ExodusMovement/exodus/issues/49561)) ([cc1adfc](https://github.com/ExodusMovement/exodus/commit/cc1adfcbc6cb24bc8046621c3f7d09c76ad9e733))
+
+## [10.3.6](https://github.com/ExodusMovement/exodus/compare/@exodus/atoms@10.3.5...@exodus/atoms@10.3.6) (2026-11-18)
+
+### Bug Fixes
+
+- **atoms:** accept readonly atoms in difference ([#47484](https://github.com/ExodusMovement/exodus/issues/47484)) ([dcf30f1](https://github.com/ExodusMovement/exodus/commit/dcf30f1c6463131e76377a37875335016da9e4e6))
+- keep local seed backups safe when one entry is unreadable ([#49056](https://github.com/ExodusMovement/exodus/issues/49056)) ([3823df7](https://github.com/ExodusMovement/exodus/commit/3823df75f6900814dc8613c18e18e1dadbed01be))
+
 ## [10.3.5](https://github.com/ExodusMovement/exodus/compare/@exodus/atoms@10.3.4...@exodus/atoms@10.3.5) (2026-10-09)
 
 **Note:** Version bump only for package @exodus/atoms

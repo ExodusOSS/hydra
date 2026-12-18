@@ -5,12 +5,22 @@ const createConnectedOriginsPlugin = ({
   connectedOrigins,
   connectedOriginsAtom,
   enabledWalletAccountsAtom,
+  logger,
 }) => {
   const connectedOriginsAtomObserver = createAtomObserver({
     port,
     atom: connectedOriginsAtom,
     event: 'connectedOrigins',
   })
+
+  // Wallet account writes wait for this observer, so it must never reject
+  const updateConnectedAccounts = async () => {
+    try {
+      await connectedOrigins.updateConnectedAccounts()
+    } catch (error) {
+      logger.warn('failed to update connected accounts', error)
+    }
+  }
 
   let unsubscribe
 
@@ -22,7 +32,7 @@ const createConnectedOriginsPlugin = ({
 
   const onUnlock = async () => {
     connectedOriginsAtomObserver.start()
-    unsubscribe = enabledWalletAccountsAtom.observe(connectedOrigins.updateConnectedAccounts)
+    unsubscribe = enabledWalletAccountsAtom.observe(updateConnectedAccounts)
   }
 
   const onClear = async () => {
@@ -41,7 +51,13 @@ const connectedOriginsPluginDefinition = {
   id: 'connectedOriginsPlugin',
   type: 'plugin',
   factory: createConnectedOriginsPlugin,
-  dependencies: ['port', 'connectedOrigins', 'connectedOriginsAtom', 'enabledWalletAccountsAtom'],
+  dependencies: [
+    'port',
+    'connectedOrigins',
+    'connectedOriginsAtom',
+    'enabledWalletAccountsAtom',
+    'logger',
+  ],
   public: true,
 }
 
